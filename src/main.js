@@ -4,9 +4,9 @@
  * Day 7 Boss 흑천마 (2-stage interrogation + boss SFX + receipt stamp), 3-cut ending epilogues.
  */
 
-import { BAIL_TARGET, CODEX_REWARDS, ENDING_EPILOGUES, getDayConfig, SPECIAL_SOULS, UPGRADES } from './data.js';
+import { ACT2_BAIL_TARGET, BAIL_TARGET, CODEX_REWARDS, ENDING_EPILOGUES, getDayConfig, getTodayDateKey, SPECIAL_SOULS, UPGRADES } from './data.js';
 import {
-  createInitialState, startDay, getCurrentSoul, recordMirrorScan, decideBribe,
+  createInitialState, startDay, getCurrentSoul, recordMirrorScan, advanceLurkerFocus, decideBribe,
   submitVerdict, buyUpgrade, enterEndlessMode, getMirrorRadius, getMirrorSpiritStats,
   getAccuracy, getEndingInfo, getBailProgress, interrogateSoul, timeoutRushSoul,
   shouldTriggerInspector, getInspectorEvent, resolveInspectorEvent,
@@ -110,11 +110,36 @@ function persistMeta() {
 
 const renderer = new DeskRenderer(canvas, {
   onScanZone: (zone) => {
+    const soul = getCurrentSoul(S);
     const res = recordMirrorScan(S, zone);
     if (res.anomalyTriggered) {
       $('toast').classList.remove('show');
       updateHud();
+    } else if (res.fakePulseGlitch && soul && !soul._fakePulseWarned) {
+      soul._fakePulseWarned = true;
+      audio.fakePulseGlitch();
+      triggerHaptic([16, 18, 16]);
+      showToast('심박이 붉게 끊깁니다! 얼굴을 확인하세요', 'bad', { belowPlacard: true });
+      updateHud();
+    } else if (res.lurkerPending && soul && !soul._lurkerHintShown) {
+      soul._lurkerHintShown = true;
+      showToast('얼굴이 미세하게 떨립니다… 0.9초 더 응시하세요!', '', { belowPlacard: true });
     }
+  },
+  onLurkerFocus: (dt) => {
+    const r = advanceLurkerFocus(S, dt);
+    if (r.holdSec >= 0.25 && !r.revealed) {
+      audio.lurkerTension();
+    }
+    if (r.newlyRevealed) {
+      audio.lurkerReveal();
+      triggerHaptic([20, 20, 40]);
+      showToast('잠복 악귀 발각! 지옥행 도장을 찍으세요!', 'bad', { belowPlacard: true });
+      updateHud();
+    }
+  },
+  onFakePulseGlitch: () => {
+    audio.fakePulseGlitch();
   },
   onMirrorStart: () => {
     audio.mirrorStart();
@@ -148,11 +173,19 @@ function hideDayBriefing() {
   $('dayBriefing').classList.remove('show');
 }
 
-function showDayBriefing(cfg = getDayConfig(S.day), durationMs = 3600) {
+function showDayBriefing(cfg = getDayConfig(S.day, S.mode || 'act1'), durationMs = 3600) {
   if (!cfg.briefing) return;
-  $('briefHdr').textContent = cfg.isEndless
-    ? `${cfg.day}일차 야근 · ${cfg.title}`
-    : `D-${cfg.daysLeft} · ${cfg.day}일차 · ${cfg.title}`;
+  if (S.mode === 'daily') {
+    $('briefHdr').textContent = `오늘의 창구 (${S.dateKey || getTodayDateKey()})`;
+  } else if (S.mode === 'act2') {
+    $('briefHdr').textContent = cfg.isEndless
+      ? `2막 야근 ${cfg.day}일 · ${cfg.title}`
+      : `2막 D-${cfg.daysLeft} · ${cfg.day}일차 · ${cfg.title}`;
+  } else {
+    $('briefHdr').textContent = cfg.isEndless
+      ? `${cfg.day}일차 야근 · ${cfg.title}`
+      : `D-${cfg.daysLeft} · ${cfg.day}일차 · ${cfg.title}`;
+  }
   $('briefTxt').textContent = cfg.briefing;
   $('dayBriefing').classList.add('show');
   clearTimeout(_briefTimer);
@@ -184,15 +217,47 @@ function updateSpiritHud() {
   lbl.textContent = renderer.fogged ? '김 서림!' : '업경대 영력';
 }
 
+function refreshTitleButtons() {
+  const mb = getMetaBonuses(META);
+  const act2Btn = $('btnStartAct2');
+  const act2Sub = $('act2SubTxt');
+  if (act2Btn && act2Sub) {
+    act2Btn.disabled = !mb.act2Unlocked;
+    act2Sub.textContent = mb.act2Cleared
+      ? 'S+ 제패 · 삼도천 대판관'
+      : (mb.act2Unlocked ? '목표 2,200냥 · 하드' : '1막 완주 후 해금');
+  }
+  const todayKey = getTodayDateKey();
+  const dailySub = $('dailyBestTxt');
+  if (dailySub) {
+    const rec = mb.dailyRecords?.[todayKey];
+    dailySub.textContent = rec && rec.bestScore > 0
+      ? `최고 ${rec.bestScore.toLocaleString()}점 · ${rec.bestAcc}%`
+      : '오늘 고정 시드 7명';
+  }
+}
+
 function updateHud() {
-  const cfg = getDayConfig(S.day);
+  const mode = S.mode || 'act1';
+  const cfg = getDayConfig(S.day, mode);
   const bp = getBailProgress(S);
   const soul = getCurrentSoul(S);
   const idx = Math.min(S.queue.length, S.queueIdx + (soul ? 1 : 0));
 
-  $('hudDay').textContent = cfg.isEndless
-    ? `야근 ${S.day}일 · ${idx}/${S.queue.length || cfg.quota}`
-    : `D-${cfg.daysLeft} · ${S.day}일 ${idx}/${S.queue.length || cfg.quota}`;
+  const dayEl = $('hudDay');
+  dayEl.classList.toggle('act2', mode === 'act2');
+  dayEl.classList.toggle('daily', mode === 'daily');
+  if (mode === 'daily') {
+    dayEl.textContent = `오늘 · ${idx}/${S.queue.length || 7}`;
+  } else if (mode === 'act2') {
+    dayEl.textContent = cfg.isEndless
+      ? `2막 야근 ${S.day} · ${idx}/${S.queue.length || cfg.quota}`
+      : `2막 D-${cfg.daysLeft} · ${idx}/${S.queue.length || cfg.quota}`;
+  } else {
+    dayEl.textContent = cfg.isEndless
+      ? `야근 ${S.day}일 · ${idx}/${S.queue.length || cfg.quota}`
+      : `D-${cfg.daysLeft} · ${S.day}일 ${idx}/${S.queue.length || cfg.quota}`;
+  }
 
   const trustEl = $('hudTrust');
   trustEl.replaceChildren();
@@ -205,23 +270,35 @@ function updateHud() {
 
   const pct = Math.round(bp.ratio * 100);
   const fillEl = $('bailFill');
-  fillEl.style.width = `${Math.max(2, pct)}%`;
-  fillEl.classList.toggle('met', bp.met);
-
+  const bailLblEl = document.querySelector('.bail-label');
   const nyangEl = $('hudNyang');
-  nyangEl.textContent = `${S.nyang.toLocaleString()} / ${(bp.target || BAIL_TARGET).toLocaleString()}냥`;
-  nyangEl.classList.toggle('met', bp.met);
+  if (mode === 'daily') {
+    const estScore = Math.max(0, S.nyang + S.totalCorrect * 50 + S.bestStreak * 15 - S.totalWrong * 60);
+    if (bailLblEl) bailLblEl.textContent = `일일 ${S.dateKey || ''}`;
+    fillEl.style.width = `${Math.max(4, Math.min(100, Math.round((idx / Math.max(1, S.queue.length || 7)) * 100)))}%`;
+    fillEl.classList.remove('met');
+    nyangEl.textContent = `${estScore.toLocaleString()}점 (예상)`;
+    nyangEl.classList.remove('met');
+  } else {
+    if (bailLblEl) bailLblEl.textContent = mode === 'act2' ? '2막 보석금' : '귀환 보석금';
+    fillEl.style.width = `${Math.max(2, pct)}%`;
+    fillEl.classList.toggle('met', bp.met);
+    nyangEl.textContent = `${S.nyang.toLocaleString()} / ${(bp.target || (mode === 'act2' ? ACT2_BAIL_TARGET : BAIL_TARGET)).toLocaleString()}냥`;
+    nyangEl.classList.toggle('met', bp.met);
+  }
 
   const heatPct = Math.round(S.auditHeat * 100);
   const heatEl = $('hudHeat');
-  if (heatPct > 0) {
+  if (heatPct > 0 && mode !== 'daily') {
     heatEl.style.display = 'inline-flex';
     heatEl.textContent = `감사 ${heatPct}%`;
   } else {
     heatEl.style.display = 'none';
   }
 
-  $('edictTag').textContent = cfg.isEndless ? '야근' : `D-${cfg.daysLeft}`;
+  $('edictTag').textContent = mode === 'daily'
+    ? '오늘'
+    : (cfg.isEndless ? '야근' : (mode === 'act2' ? `2막` : `D-${cfg.daysLeft}`));
   $('edictTxt').textContent = `${cfg.title} — ${cfg.shortRule}`;
 
   const hideTutBribe = soul?.isTutorial && !soul.scan.face;
@@ -320,6 +397,8 @@ function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
   _rushUid = soul.rushTimerSec > 0 ? soul.uid : null;
   renderer.setSoul(soul, {
     day: S.day,
+    mode: S.mode || 'act1',
+    bailTarget: bp.target || (S.mode === 'act2' ? ACT2_BAIL_TARGET : BAIL_TARGET),
     mirrorRadius: getMirrorRadius(S),
     truthBellLv: S.upgrades.truth_bell || 0,
     divineInkLv: S.upgrades.divine_ink || 0,
@@ -327,7 +406,11 @@ function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
     spiritStats: getMirrorSpiritStats(S),
   });
   renderer.setRushRemaining(_rushRemaining);
-  if (soul.isBoss) {
+  if (soul.id === 'sp_blood_tyrant_true') {
+    hideDayBriefing();
+    audio.bossEnter();
+    showToast('최종 보스 흑천마 진체! 잠복+이중위조 · 3단 추궁 가능', 'bad', { belowPlacard: true });
+  } else if (soul.isBoss) {
     hideDayBriefing();
     audio.bossEnter();
     showToast('최종 손님 흑천마! 영력 소모 증가 (2차 추궁 가능)', 'bad', { belowPlacard: true });
@@ -343,9 +426,10 @@ function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
 function renderSummary() {
   const ds = S.dayStats;
   const bp = getBailProgress(S);
+  const isAct2 = S.mode === 'act2';
   const nextDaysLeft = Math.max(0, 7 - S.day);
 
-  $('sumTitle').textContent = `${S.day}일차 마감 정산`;
+  $('sumTitle').textContent = `${isAct2 ? '2막 ' : ''}${S.day}일차 마감 정산`;
   $('sumDaysLeft').textContent = S.day < 7 ? `귀환 마감 D-${nextDaysLeft}` : '최종 평가';
   $('sumBailText').textContent = bp.met
     ? `${S.nyang.toLocaleString()} / ${bp.target.toLocaleString()}냥 (달성!)`
@@ -430,18 +514,42 @@ function renderReportCard(isMidPreview = false) {
   $('reportPreview').src = url;
 
   const epiEl = $('endingEpilogue');
+  const act2EndBtn = $('btnEnterAct2');
+  const mb = getMetaBonuses(META);
   if (isMidPreview) {
-    $('endTitle').textContent = `${S.day}일차 중간 시말서`;
+    $('endTitle').textContent = `${S.mode === 'act2' ? '2막 ' : ''}${S.day}일차 중간 시말서`;
     $('btnCloseReport').style.display = 'inline-flex';
     $('btnEndless').style.display = 'none';
+    if (act2EndBtn) act2EndBtn.style.display = 'none';
     epiEl.style.display = 'none';
     epiEl.replaceChildren();
+  } else if (S.mode === 'daily') {
+    const info = getEndingInfo('daily_done');
+    const rec = mb.dailyRecords?.[String(S.dateKey || '')];
+    $('endTitle').textContent = `오늘의 창구 (${S.dateKey || ''})`;
+    $('btnCloseReport').style.display = 'none';
+    $('btnEndless').style.display = 'none';
+    if (act2EndBtn) act2EndBtn.style.display = mb.act2Unlocked ? 'block' : 'none';
+    epiEl.replaceChildren();
+    const row = makeEl('div', 'epi-row');
+    row.appendChild(makeEl('span', 'epi-beat', '기록'));
+    const body = makeEl('div', 'epi-body');
+    body.appendChild(makeEl('b', '', info.title));
+    body.appendChild(document.createTextNode(
+      `오늘 점수 ${(S.dailyScore || 0).toLocaleString()}점 · 최고 ${(rec?.bestScore || S.dailyScore || 0).toLocaleString()}점 (정확도 ${getAccuracy(S)}%)`,
+    ));
+    row.appendChild(body);
+    epiEl.appendChild(row);
+    epiEl.style.display = 'flex';
   } else {
     const endingId = S.ending || 'permanent';
     const info = getEndingInfo(endingId);
     $('endTitle').textContent = info.title;
     $('btnCloseReport').style.display = 'none';
     $('btnEndless').style.display = S.endlessUnlocked ? 'block' : 'none';
+    if (act2EndBtn) {
+      act2EndBtn.style.display = (S.mode !== 'act2' && mb.act2Unlocked) ? 'block' : 'none';
+    }
     const cuts = ENDING_EPILOGUES[endingId] || ENDING_EPILOGUES.permanent;
     epiEl.replaceChildren();
     for (const c of cuts) {
@@ -455,6 +563,7 @@ function renderReportCard(isMidPreview = false) {
     }
     epiEl.style.display = 'flex';
   }
+  refreshTitleButtons();
   openOverlay('ovEnding');
 }
 
@@ -509,12 +618,21 @@ function handleInterrogate() {
   audio.unlock();
   const r = interrogateSoul(S);
   if (!r.ok) return;
-  audio.interrogateTap();
-  triggerHaptic([10]);
+  if (r.lurkerExposed) {
+    audio.lurkerReveal();
+    triggerHaptic([20, 20, 40]);
+  } else {
+    audio.interrogateTap();
+    triggerHaptic([10]);
+  }
   renderer.triggerInterrogateReaction(r.isGuilty);
   const soul = getCurrentSoul(S);
-  if (!soul?.isTutorial) {
-    showToast(`심문(${r.stage}/${r.maxStage}): "${r.question}"`, '');
+  if (r.lurkerExposed) {
+    showToast('추궁 성공! 잠복 악귀의 본모습이 드러났습니다!', 'bad', { belowPlacard: true });
+  } else if (r.fakePulseExposed) {
+    showToast(`심문(${r.stage}/${r.maxStage}): "${r.question}" · 심박을 대조하세요!`, 'bad', { belowPlacard: true });
+  } else if (!soul?.isTutorial) {
+    showToast(`심문(${r.stage}/${r.maxStage}): "${r.question}"`, '', { belowPlacard: true });
   }
   saveGame(S);
   updateHud();
@@ -614,7 +732,7 @@ $('btnReinc').onclick = () => handleVerdict('reincarnate');
 $('btnLiving').onclick = () => handleVerdict('return_living');
 $('btnInterrogate').onclick = handleInterrogate;
 
-$('edictBar').onclick = () => showDayBriefing(getDayConfig(S.day), 4500);
+$('edictBar').onclick = () => showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 4500);
 $('dayBriefing').onclick = hideDayBriefing;
 
 $('btnBribeAccept').onclick = () => {
@@ -636,22 +754,36 @@ $('btnBribeRefuse').onclick = () => {
   }
 };
 
-function startFreshRun() {
+function startRun({ mode = 'act1', dateKey = null } = {}) {
   audio.unlock();
   META = loadMeta();
-  S = createInitialState(undefined, META);
+  const resolvedKey = mode === 'daily' ? String(dateKey || getTodayDateKey()) : null;
+  S = createInitialState(undefined, META, { mode, dateKey: resolvedKey });
   startDay(S, 1);
   saveGame(S);
   closeOverlays();
   renderer.resize();
-  loadCurrentSoulToCanvas();
+  loadCurrentSoulToCanvas({ skipInspector: mode === 'daily' });
   updateHud();
   $('toast').classList.remove('show');
-  hideDayBriefing();
+  if (mode === 'act2' || mode === 'daily') {
+    showDayBriefing(getDayConfig(S.day, mode), 3600);
+  } else {
+    hideDayBriefing();
+  }
 }
 
-$('btnStartNew').onclick = startFreshRun;
-$('btnRestart').onclick = startFreshRun;
+$('btnStartNew').onclick = () => startRun({ mode: 'act1' });
+$('btnRestart').onclick = () => startRun({ mode: 'act1' });
+$('btnStartAct2').onclick = () => {
+  if (!getMetaBonuses(META).act2Unlocked) {
+    showToast('1막 7일 엔딩을 완주하면 해금됩니다', '');
+    return;
+  }
+  startRun({ mode: 'act2' });
+};
+$('btnEnterAct2').onclick = () => startRun({ mode: 'act2' });
+$('btnStartDaily').onclick = () => startRun({ mode: 'daily', dateKey: getTodayDateKey() });
 
 $('btnContinue').onclick = () => {
   audio.unlock();
@@ -662,7 +794,9 @@ $('btnContinue').onclick = () => {
   else {
     if (!S.queue.length) startDay(S, S.day);
     loadCurrentSoulToCanvas();
-    if (!(S.day === 1 && S.queueIdx === 0)) showDayBriefing(getDayConfig(S.day), 3400);
+    if (!(S.day === 1 && S.queueIdx === 0 && (S.mode || 'act1') === 'act1')) {
+      showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 3400);
+    }
   }
   updateHud();
 };
@@ -674,7 +808,7 @@ $('btnNextDay').onclick = () => {
   closeOverlays();
   loadCurrentSoulToCanvas();
   updateHud();
-  showDayBriefing(getDayConfig(S.day), 4000);
+  showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 4000);
 };
 
 $('btnOpenMidReport').onclick = () => renderReportCard(true);
@@ -687,7 +821,7 @@ $('btnDownloadReport').onclick = () => {
   if (!_lastReportUrl) return;
   const a = document.createElement('a');
   a.href = _lastReportUrl;
-  a.download = `desk49_report_day${S.day}.png`;
+  a.download = `desk49_${S.mode || 'act1'}_report_day${S.day}.png`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -700,7 +834,7 @@ $('btnEndless').onclick = () => {
   closeOverlays();
   loadCurrentSoulToCanvas();
   updateHud();
-  showDayBriefing(getDayConfig(S.day), 3600);
+  showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 3600);
 };
 
 $('btnCodex').onclick = () => renderCodex();
@@ -806,6 +940,7 @@ window.__desk49 = {
   getMeta: () => META,
   getSettings: () => ({ ...SETTINGS }),
   openSettings: () => openSettingsModal(),
+  refreshTitleButtons,
   renderer,
   audio,
   whenAssetsReady: () => renderer.whenAssetsReady(),
@@ -813,6 +948,44 @@ window.__desk49 = {
   getSpirit: () => ({ spirit: renderer.spirit, maxSpirit: renderer.maxSpirit, fogged: renderer.fogged }),
   getRushRemaining: () => _rushRemaining,
   interrogate: handleInterrogate,
+  startAct2: () => startRun({ mode: 'act2' }),
+  startDaily: (dateKey = getTodayDateKey()) => startRun({ mode: 'daily', dateKey }),
+  advanceLurker: (sec = 0.95) => {
+    const r = advanceLurkerFocus(S, sec);
+    if (r.newlyRevealed) audio.lurkerReveal();
+    updateHud();
+    return r;
+  },
+  jumpToLurker: () => {
+    startRun({ mode: 'act2' });
+    const idx = S.queue.findIndex((x) => x.lurkerDemon);
+    S.queueIdx = idx >= 0 ? idx : 0;
+    hideDayBriefing();
+    closeOverlays();
+    renderer.resize();
+    loadCurrentSoulToCanvas({ skipInspector: true });
+    updateHud();
+  },
+  jumpToFakePulse: () => {
+    startRun({ mode: 'act2' });
+    const idx = S.queue.findIndex((x) => x.fakePulse);
+    S.queueIdx = idx >= 0 ? idx : 0;
+    hideDayBriefing();
+    closeOverlays();
+    renderer.resize();
+    loadCurrentSoulToCanvas({ skipInspector: true });
+    updateHud();
+  },
+  jumpToAct2Boss: () => {
+    startRun({ mode: 'act2' });
+    startDay(S, 7);
+    S.queueIdx = S.queue.length - 1;
+    hideDayBriefing();
+    closeOverlays();
+    renderer.resize();
+    loadCurrentSoulToCanvas({ skipInspector: true });
+    updateHud();
+  },
   triggerInspector: () => { S.day = 5; S.inspectorDone = false; S.queueIdx = 2; S.phase = 'playing'; openInspectorModal(); },
   forceRushTimeout: triggerRushTimeout,
   jumpToRush: () => {
@@ -832,7 +1005,7 @@ window.__desk49 = {
     loadCurrentSoulToCanvas({ skipInspector: true });
     updateHud();
   },
-  showDayBriefing: () => showDayBriefing(getDayConfig(S.day), 6000),
+  showDayBriefing: () => showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 6000),
   startDay: (d = 1) => {
     startDay(S, d);
     closeOverlays();
@@ -865,5 +1038,6 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 applySettings();
+refreshTitleButtons();
 updateHud();
 requestAnimationFrame(loop);

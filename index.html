@@ -107,6 +107,16 @@
       font-family: var(--font-serif);
     }
 
+    .day-tag.act2 {
+      background: var(--seal-red);
+      color: var(--hanji-light);
+    }
+
+    .day-tag.daily {
+      background: var(--jade);
+      color: var(--hanji-light);
+    }
+
     .trust-seals {
       display: inline-flex;
       align-items: center;
@@ -728,6 +738,66 @@
 
     .btn-secondary:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--wood-border); }
 
+    .title-mode-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      width: 100%;
+    }
+
+    .btn-act2, .btn-daily {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      padding: 8px 6px;
+      border-radius: 4px;
+      border: 2px solid var(--ink);
+      font-family: var(--font-serif);
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--ink);
+      min-width: 0;
+    }
+
+    .btn-act2 {
+      background: var(--desk);
+      color: var(--hanji-light);
+    }
+
+    .btn-act2:disabled {
+      background: var(--hanji-shade);
+      color: var(--wood-border);
+      border-color: var(--wood-border);
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .btn-daily {
+      background: var(--jade);
+      color: var(--hanji-light);
+    }
+
+    .btn-mode-sub {
+      font-family: var(--font-sans);
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--hanji);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .btn-act2:disabled .btn-mode-sub { color: var(--wood-border); }
+
+    .btn-act2:active:not(:disabled), .btn-daily:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
     /* ===== Wooden Clipboard Sheet ===== */
     .clipboard {
       position: relative;
@@ -1108,8 +1178,10 @@
       .title-doc { margin-top: 10px; padding: 9px 12px; }
       .game-title { font-size: 25px; }
       .game-sub { font-size: 11px; }
-      .title-cta { margin-bottom: 10px; }
+      .title-cta { margin-bottom: 10px; gap: 5px; }
       .btn-primary { padding: 10px 14px; font-size: 14.5px; }
+      .btn-act2, .btn-daily { padding: 5px 4px; font-size: 11px; }
+      .btn-mode-sub { font-size: 8.5px; }
     }
   </style>
 </head>
@@ -1214,6 +1286,16 @@
 
       <div class="title-cta">
         <button class="btn-primary" id="btnStartNew">출근 도장 찍기 (D-7)</button>
+        <div class="title-mode-row">
+          <button class="btn-act2" id="btnStartAct2" disabled>
+            <span>2막: 특별 창구</span>
+            <span class="btn-mode-sub" id="act2SubTxt">1막 완주 후 해금</span>
+          </button>
+          <button class="btn-daily" id="btnStartDaily">
+            <span>오늘의 창구</span>
+            <span class="btn-mode-sub" id="dailyBestTxt">오늘 고정 시드 7명</span>
+          </button>
+        </div>
         <button class="btn-secondary" id="btnContinue" style="display:none;">이전 근무 이어하기</button>
       </div>
     </section>
@@ -1261,7 +1343,10 @@
           <button class="btn-primary" id="btnDownloadReport" style="font-size:14px;padding:10px;">시말서 PNG 저장</button>
           <button class="btn-secondary" id="btnEndless" style="display:none;">무한 야근</button>
         </div>
-        <button class="btn-secondary" id="btnRestart">1일차부터 다시 출근</button>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btnEnterAct2" style="display:none;background:var(--desk);color:var(--hanji-light);border-color:var(--ink);">2막: 특별 창구</button>
+          <button class="btn-secondary" id="btnRestart">1일차부터 다시 출근</button>
+        </div>
       </div>
     </section>
 
@@ -1293,6 +1378,8 @@
           · <b style="color:var(--seal-red);">얼굴</b> 스캔 → 위장 악귀(뿔·붉은 눈·송곳니)<br/>
           · <b style="color:var(--jade);">가슴</b> 스캔 → 산 사람(심장 박동 ECG)<br/>
           · <b style="color:var(--seal-red);">관인</b> 스캔 → 위조 관인(균열·변조 날짜)<br/>
+          · <b style="color:var(--seal-red);">잠복 악귀</b>(4일차+): 얼굴에 0.9초 집중 응시(또는 추궁)로 본모습 발각<br/>
+          · <b style="color:var(--seal-red);">가짜 심박</b>(5일차+): 가슴 ECG가 0.8초마다 붉게 끊기면 악귀(얼굴 대조!)<br/>
           · <b>추궁하기</b> & <b>서류↔얼굴 나이</b> 불일치 체크!<br/>
           ※ 증거 확인 정답 <b>감식 ×1.25</b> · 이중위조 적발 보너스!
         </div>

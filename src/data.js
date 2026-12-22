@@ -4,8 +4,16 @@
  */
 
 export const BAIL_TARGET = 1500;
+export const ACT2_BAIL_TARGET = 2200;
 export const TOTAL_DAYS = 7;
 export const SURFACE_TODAY = '2026.12.22';
+
+export function getTodayDateKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}${m}${d}`;
+}
 
 // v0.2/v0.3 Analog Hanji-Ink-Seal-Jade 10-color palette
 export const PALETTE = {
@@ -144,9 +152,120 @@ export const ENDLESS_EDICTS = [
   },
 ];
 
-export function getDayConfig(day) {
+export const ACT2_EDICTS = [
+  {
+    day: 1,
+    daysLeft: 7,
+    quota: 5,
+    title: '특별창구 소집령',
+    shortRule: '잠복 악귀·가짜 심박 혼합 · 목표 2,200냥',
+    briefing: '염라 특별 창구가 열렸다. 얼굴을 0.9초 이상 노려보고 가짜 심박까지 가려내야 2,200냥을 채운다.',
+    auditBase: 0.12,
+    bribeRate: 0.35,
+    weights: { normal: 0.16, demon: 0.42, forged: 0.22, living: 0.20 },
+  },
+  {
+    day: 2,
+    daysLeft: 6,
+    quota: 6,
+    title: '그림자 잠복 경보',
+    shortRule: '잠복 악귀 급증 · 스쳐 지나가면 놓친다',
+    briefing: '스치기만 해선 본모습이 안 나온다. 의심스러운 얼굴엔 업경대를 꾹 눌러 버텨라.',
+    auditBase: 0.18,
+    bribeRate: 0.40,
+    weights: { normal: 0.14, demon: 0.42, forged: 0.24, living: 0.20 },
+  },
+  {
+    day: 3,
+    daysLeft: 5,
+    quota: 6,
+    title: '위조 맥박 확산',
+    shortRule: '가짜 심박 끊김 감시 · 얼굴 대조 필수',
+    briefing: '가슴에서 청옥 선이 뛰는 척하다 붉게 튄다. 속으면 바로 파면 직행이다.',
+    auditBase: 0.22,
+    bribeRate: 0.45,
+    weights: { normal: 0.14, demon: 0.40, forged: 0.24, living: 0.22 },
+  },
+  {
+    day: 4,
+    daysLeft: 4,
+    quota: 7,
+    title: '이중 위장 합동전',
+    shortRule: '잠복 악귀 2명 · 긴급 민원 14초 제한',
+    briefing: '영력이 평소보다 빨리 닳는다. 추궁으로 잠복을 벗기면 거울 영력을 아낄 수 있다.',
+    auditBase: 0.28,
+    bribeRate: 0.48,
+    weights: { normal: 0.14, demon: 0.42, forged: 0.22, living: 0.22 },
+  },
+  {
+    day: 5,
+    daysLeft: 3,
+    quota: 7,
+    title: '특급 감찰 비상령',
+    shortRule: '염라 감사관 불시 방문 · 이중위조+잠복',
+    briefing: '감사관이 두 눈을 부릅뜨고 장부를 노린다. 노잣돈 봉투는 웬만하면 밀어내라.',
+    auditBase: 0.34,
+    bribeRate: 0.52,
+    weights: { normal: 0.12, demon: 0.42, forged: 0.26, living: 0.20 },
+  },
+  {
+    day: 6,
+    daysLeft: 2,
+    quota: 8,
+    title: '진체 강림 전야',
+    shortRule: '8명 연달아 심판 · 잠복·심박·위조 총집합',
+    briefing: '내일이면 염라 대행 흑천마 진체가 온다. 오늘 안에 장비와 신뢰 인장을 다듬어 둬라.',
+    auditBase: 0.38,
+    bribeRate: 0.55,
+    weights: { normal: 0.12, demon: 0.44, forged: 0.24, living: 0.20 },
+  },
+  {
+    day: 7,
+    daysLeft: 1,
+    quota: 8,
+    title: '대판관 최종 심판',
+    shortRule: '흑천마 진체 (3단 추궁 · 잠복+이중위조)',
+    briefing: '2,200냥과 흑천마 진체 격파. 통과하면 삼도천 대판관 S+ 직인이 찍힌다.',
+    auditBase: 0.42,
+    bribeRate: 0.58,
+    weights: { normal: 0.12, demon: 0.44, forged: 0.24, living: 0.20 },
+  },
+];
+
+export const DAILY_EDICT = {
+  day: 1,
+  daysLeft: 1,
+  quota: 7,
+  title: '오늘의 창구',
+  shortRule: '오늘 고정 시드 7명 · 잠복+가짜심박+긴급 1명',
+  briefing: '오늘 날짜로 고정된 7명의 망자가 줄을 섰다. 지인들과 같은 순서로 최고 점수를 겨뤄 보자.',
+  auditBase: 0.0,
+  bribeRate: 0.30,
+  weights: { normal: 0.20, demon: 0.30, forged: 0.25, living: 0.25 },
+};
+
+export function getDayConfig(day, mode = 'act1') {
   const d = Math.max(1, Math.floor(Number(day || 1)));
-  if (d <= DAY_EDICTS.length) return { ...DAY_EDICTS[d - 1], day: d, isEndless: false };
+  if (mode === 'daily') {
+    return { ...DAILY_EDICT, day: 1, daysLeft: 1, quota: 7, isEndless: false, mode: 'daily' };
+  }
+  if (mode === 'act2') {
+    if (d <= ACT2_EDICTS.length) {
+      return { ...ACT2_EDICTS[d - 1], day: d, isEndless: false, mode: 'act2' };
+    }
+    const idx = (d - 8) % ENDLESS_EDICTS.length;
+    const base = ENDLESS_EDICTS[idx];
+    return {
+      day: d,
+      daysLeft: 0,
+      quota: Math.min(10, 8 + Math.floor((d - 7) / 3)),
+      isEndless: true,
+      mode: 'act2',
+      ...base,
+      auditBase: Math.min(0.55, base.auditBase + 0.08 + (d - 8) * 0.02),
+    };
+  }
+  if (d <= DAY_EDICTS.length) return { ...DAY_EDICTS[d - 1], day: d, isEndless: false, mode: 'act1' };
   const idx = (d - 8) % ENDLESS_EDICTS.length;
   const base = ENDLESS_EDICTS[idx];
   return {
@@ -154,6 +273,7 @@ export function getDayConfig(day) {
     daysLeft: 0,
     quota: Math.min(9, 7 + Math.floor((d - 7) / 3)),
     isEndless: true,
+    mode: 'act1',
     ...base,
     auditBase: Math.min(0.50, base.auditBase + (d - 8) * 0.02),
   };
@@ -284,6 +404,50 @@ export const ENDING_EPILOGUES = {
     { beat: '02', title: '보직 변경', text: '염라대왕의 친필 해고장과 함께 지옥 제9아궁이 장작 담당 발령장이 날아왔다.' },
     { beat: '03', title: '첫 출근', text: '불길 앞에서 부채질하며 깨달았다. 차라리 거울 한 번 더 비출 걸 그랬다.' },
   ],
+  act2_master: [
+    { beat: '01', title: '진체 봉인', text: '흑천마 진체의 위조 직인이 부서지자 삼도천의 안개가 일제히 청옥빛으로 갈라졌다.' },
+    { beat: '02', title: '대판관 임명', text: '염라대왕이 자리에서 일어나 황금 인주통을 건넸다. "이승엔 갔다 와도 좋다. 대신 비상근 대판관으로 남아라."' },
+    { beat: '03', title: '전설의 출근부', text: '제49번 창구 문패 아래 새 글씨가 새겨졌다. [삼도천 대판관 · 야간 수당 3배].' },
+  ],
+};
+
+// Act 2 final boss (kept outside Act 1 SPECIAL_SOULS so Act 1 codex count stays 20)
+export const ACT2_FINAL_BOSS = {
+  id: 'sp_blood_tyrant_true',
+  minDay: 7,
+  kind: 'demon',
+  archetype: 'officer',
+  robeCol: '#591e1a',
+  accentCol: '#B8322A',
+  name: '염라 대행 · 흑천마 진체',
+  age: 999,
+  deathDate: SURFACE_TODAY,
+  cause: '염라 본청 야간 당직 중 순직',
+  isBoss: true,
+  lurkerDemon: true,
+  doubleForged: true,
+  drainMult: 1.75,
+  speech: '어리석은 대판관 후보여… 나는 염라대왕의 직인을 대신 잡은 대행이다.',
+  interrogate: {
+    question: '염라 대행이라면서 왜 눈빛을 피하고 업경대를 가리십니까?',
+    reply: '빛이 낡아서 눈이 시릴 뿐이다! 당장 환생 도장을 올려놓지 못할까!',
+  },
+  interrogate2: {
+    question: '사망란도 비어 있고, 관인 구석에 붉은 먹물이 번져 있습니다.',
+    reply: '크… 제법이구나. 하지만 이 얼굴을 뚫어보진 못했을 텐데?',
+  },
+  interrogate3: {
+    question: '삼도천을 갈라놓던 마왕의 요기… 이제 가면이 다 녹아내렸군요!',
+    reply: '크하하! 좋다! 2,200냥을 건네든 내 심판을 견디든, 네놈이 진짜 대판관인지 증명해 봐라!',
+  },
+  hiddenCrime: '염라 대행 사칭 · 삼도천 진체 강림 마왕',
+  remainYears: 0,
+  sealForged: true,
+  heartBeat: false,
+  trueDate: '2026.12.01 (진체말소)',
+  bribe: { amount: 320, pitch: '제49번 창구를 통째로 주고 320냥을 얹어 주마.', risk: 0.52 },
+  mistakeNote: '염라 대행으로 둔갑한 흑천마 진체를 놓쳐 삼도천 전체가 뒤집혔습니다.',
+  revealTag: '잠복+이중위조 마왕 진체! (관인+얼굴 확인)',
 };
 
 // 20 Handcrafted Korean-flavored Special Souls
@@ -662,17 +826,22 @@ function fallbackInterrogate(kind, visualAnomaly, seqId) {
 }
 
 function normalizeSoul(raw, seqId, day) {
+  const isFakePulse = !!(raw.fakePulse && raw.kind === 'demon');
+  const isLurker = !!(raw.lurkerDemon && raw.kind === 'demon' && !isFakePulse);
   const expectedVerdict = getExpectedVerdict(raw.kind);
   const redOutfit = raw.robeCol === '#74221d' || raw.robeCol === '#7b222a' || raw.robeCol === '#591e1a' || raw.robeCol === '#6d3121';
   const exprIdx = hashString(`${raw.id}_${seqId}_${day}`) % SURFACE_EXPRESSIONS.length;
   const expression = SURFACE_EXPRESSIONS[exprIdx];
   const inter = raw.interrogate || fallbackInterrogate(raw.kind, raw.visualAnomaly, seqId);
+  const maxInterrogations = raw.interrogate3 ? 3 : (raw.interrogate2 ? 2 : 1);
   return {
     uid: seqId,
     id: raw.id,
     isSpecial: !!raw.isSpecial,
     isTutorial: !!raw.isTutorial,
     isBoss: !!raw.isBoss,
+    lurkerDemon: isLurker,
+    fakePulse: isFakePulse,
     doubleForged: !!(raw.doubleForged || (raw.kind === 'demon' && raw.sealForged)),
     rushTimerSec: Number(raw.rushTimerSec || 0),
     drainMult: Number(raw.drainMult || (raw.isBoss ? 1.55 : 1.0)),
@@ -680,9 +849,10 @@ function normalizeSoul(raw, seqId, day) {
     kind: raw.kind, // 'normal' | 'demon' | 'forged' | 'living'
     interrogated: false,
     interrogateCount: 0,
-    maxInterrogations: raw.interrogate2 ? 2 : 1,
+    maxInterrogations,
     interrogate: { question: inter.question, reply: inter.reply },
     interrogate2: raw.interrogate2 ? { question: raw.interrogate2.question, reply: raw.interrogate2.reply } : null,
+    interrogate3: raw.interrogate3 ? { question: raw.interrogate3.question, reply: raw.interrogate3.reply } : null,
     visualAnomaly: raw.visualAnomaly ? { ...raw.visualAnomaly } : null,
     surface: {
       archetype: raw.archetype,
@@ -703,7 +873,7 @@ function normalizeSoul(raw, seqId, day) {
       hiddenCrime: raw.hiddenCrime || '',
       remainYears: raw.remainYears || 0,
       sealForged: !!raw.sealForged,
-      heartBeat: !!raw.heartBeat,
+      heartBeat: isFakePulse ? false : !!raw.heartBeat,
       trueDate: raw.trueDate || SURFACE_TODAY,
       revealTag: raw.revealTag,
       mistakeNote: raw.mistakeNote,
@@ -716,6 +886,8 @@ function normalizeSoul(raw, seqId, day) {
       seal: false,
       everScanned: false,
       anomalyFound: false,
+      faceHoldSec: 0,
+      lurkerRevealed: false,
     },
   };
 }
@@ -950,10 +1122,157 @@ function avoidAdjacentArchetypes(queue, rng, fixedIndices = new Set()) {
   }
 }
 
-export function generateDayQueue(day, seed = 49, usedSpecialIds = []) {
-  const cfg = getDayConfig(day);
-  const rng = mulberry32((seed * 2654435761 + day * 97471) >>> 0);
+function applyLurkerTrait(soul) {
+  soul.kind = 'demon';
+  soul.lurkerDemon = true;
+  soul.fakePulse = false;
+  soul.truth.expectedVerdict = 'hell';
+  soul.truth.heartBeat = false;
+  if (!String(soul.truth.revealTag || '').includes('잠복')) {
+    soul.truth.revealTag = `잠복 악귀! ${soul.truth.revealTag || ''}`.trim();
+  }
+  soul.scan.faceHoldSec = 0;
+  soul.scan.lurkerRevealed = false;
+}
+
+function applyFakePulseTrait(soul) {
+  soul.kind = 'demon';
+  soul.fakePulse = true;
+  soul.lurkerDemon = false;
+  soul.truth.expectedVerdict = 'hell';
+  soul.truth.heartBeat = false;
+  if (!String(soul.truth.revealTag || '').includes('가짜 심박')) {
+    soul.truth.revealTag = `가짜 심박 위장! ${soul.truth.revealTag || ''}`.trim();
+  }
+}
+
+function applyDoubleForgedTrait(soul, dateStr = '2026.12.14 (이중위조)') {
+  soul.kind = 'demon';
+  soul.doubleForged = true;
+  soul.truth.expectedVerdict = 'hell';
+  soul.truth.sealForged = true;
+  soul.truth.trueDate = dateStr;
+  if (!soul.truth.hiddenCrime) soul.truth.hiddenCrime = '이중 위장 악귀 · 관인 복제';
+  if (!String(soul.truth.revealTag || '').includes('이중 위조')) {
+    soul.truth.revealTag = `이중 위조 적발! (${soul.truth.hiddenCrime})`;
+  }
+}
+
+export function generateDailyQueue(dateKey = getTodayDateKey()) {
+  const cleanKey = String(dateKey || getTodayDateKey()).replace(/\D/g, '') || getTodayDateKey();
+  const seedNum = Number(cleanKey) || 20261222;
+  const rng = mulberry32((seedNum * 2654435761 + 49049) >>> 0);
+
+  // Always 7 souls: 2 demons (1 lurkerDemon + 1 fakePulse), 1-2 forged, 1-2 living, 1-2 normal
+  const split = pick(rng, [
+    { forged: 2, living: 2, normal: 1 },
+    { forged: 2, living: 1, normal: 2 },
+    { forged: 1, living: 2, normal: 2 },
+  ]);
+
   const queue = [];
+  const d0 = makeProceduralSoul(rng, 'demon', 5, `daily_${cleanKey}_0`);
+  applyLurkerTrait(d0);
+  queue.push(d0);
+
+  const d1 = makeProceduralSoul(rng, 'demon', 5, `daily_${cleanKey}_1`);
+  applyFakePulseTrait(d1);
+  queue.push(d1);
+
+  let idx = 2;
+  for (let i = 0; i < split.forged; i++) queue.push(makeProceduralSoul(rng, 'forged', 4, `daily_${cleanKey}_${idx++}`));
+  for (let i = 0; i < split.living; i++) queue.push(makeProceduralSoul(rng, 'living', 4, `daily_${cleanKey}_${idx++}`));
+  for (let i = 0; i < split.normal; i++) queue.push(makeProceduralSoul(rng, 'normal', 4, `daily_${cleanKey}_${idx++}`));
+
+  for (let i = queue.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [queue[i], queue[j]] = [queue[j], queue[i]];
+  }
+  avoidAdjacentArchetypes(queue, rng, new Set());
+  if (queue.length >= 3) {
+    queue[2].rushTimerSec = 15;
+  }
+  return queue;
+}
+
+export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'act1') {
+  if (mode === 'daily') {
+    return generateDailyQueue(seed);
+  }
+  const cfg = getDayConfig(day, mode);
+  const modeSalt = mode === 'act2' ? 19349663 : 0;
+  const rng = mulberry32((seed * 2654435761 + day * 97471 + modeSalt) >>> 0);
+  const queue = [];
+
+  if (mode === 'act2') {
+    const usedSet = new Set(usedSpecialIds);
+    const availSpecial = SPECIAL_SOULS.filter((x) => !usedSet.has(x.id));
+    const shuffledSpecial = [...availSpecial].sort(() => rng() - 0.5);
+    const spCount = Math.min(shuffledSpecial.length, day === 7 ? 2 : 3);
+    for (let i = 0; i < spCount; i++) {
+      queue.push(normalizeSoul({ ...shuffledSpecial[i], isSpecial: true }, `a2_d${day}_sp_${i}`, day));
+    }
+
+    const targetLen = day === 7 ? cfg.quota - 1 : cfg.quota;
+    while (queue.length < targetLen) {
+      const kind = pickKind(rng, cfg.weights);
+      queue.push(makeProceduralSoul(rng, kind, Math.max(2, day), `a2_d${day}_p_${queue.length}`));
+    }
+
+    const minDemons = Math.min(3, Math.max(2, targetLen - 2));
+    let demonCount = queue.filter((s) => s.kind === 'demon').length;
+    for (let i = 0; i < queue.length && demonCount < minDemons; i++) {
+      if (!queue[i].isSpecial && (queue[i].kind === 'normal' || queue[i].kind === 'forged')) {
+        queue[i] = makeProceduralSoul(rng, 'demon', Math.max(2, day), `a2_d${day}_dm_${i}`);
+        demonCount++;
+      }
+    }
+    for (let i = 0; i < queue.length && demonCount < minDemons; i++) {
+      if (!queue[i].isSpecial && queue[i].kind !== 'demon') {
+        queue[i] = makeProceduralSoul(rng, 'demon', Math.max(2, day), `a2_d${day}_dmf_${i}`);
+        demonCount++;
+      }
+    }
+
+    for (let i = queue.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [queue[i], queue[j]] = [queue[j], queue[i]];
+    }
+
+    // Act 2 mixes lurkerDemon (1-2), fakePulse (1), doubleForged (1), and rush timer from Day 1
+    const demons = queue.filter((s) => s.kind === 'demon');
+    const lurkerTarget = day >= 3 && demons.length >= 3 ? 2 : 1;
+    let lurkerAssigned = 0;
+    for (const d of demons) {
+      if (lurkerAssigned >= lurkerTarget) break;
+      applyLurkerTrait(d);
+      lurkerAssigned++;
+    }
+    const fakeCandidate = demons.find((s) => !s.lurkerDemon) || demons[0];
+    if (fakeCandidate) {
+      applyFakePulseTrait(fakeCandidate);
+    }
+    const dblCandidate = demons.find((s) => !s.lurkerDemon && !s.fakePulse)
+      || demons.find((s) => !s.fakePulse)
+      || demons[0];
+    if (dblCandidate) {
+      applyDoubleForgedTrait(dblCandidate, `2026.12.${10 + Math.min(9, day)} (2막 이중위조)`);
+    }
+
+    const fixedIndices = new Set();
+    if (day === 7) {
+      queue.push(normalizeSoul({ ...ACT2_FINAL_BOSS, isSpecial: true }, 'a2_d7_boss', 7));
+      fixedIndices.add(queue.length - 1);
+    }
+
+    avoidAdjacentArchetypes(queue, rng, fixedIndices);
+
+    if (queue.length >= 3) {
+      const rIdx = Math.min(2, queue.length - 1);
+      if (!queue[rIdx].isBoss) queue[rIdx].rushTimerSec = 14;
+    }
+    return queue;
+  }
 
   // v0.6.2 FIRST DAY HOOK: Two demon reveals on Day 1 (#1 최빌라 tutorial + #4 기생 홍여울 twist!)
   if (day === 1) {
@@ -1014,14 +1333,20 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = []) {
   if (day === 5) {
     const target = queue.find((s) => s.kind === 'demon') || queue.find((s) => s.kind === 'forged') || queue[0];
     if (target) {
-      target.kind = 'demon';
-      target.doubleForged = true;
-      target.truth.expectedVerdict = 'hell';
-      target.truth.sealForged = true;
-      target.truth.trueDate = '2026.12.14 (이중위조)';
-      if (!target.truth.hiddenCrime) target.truth.hiddenCrime = '이중 위장 악귀 · 관인 복제';
-      target.truth.revealTag = `이중 위조 적발! (${target.truth.hiddenCrime})`;
+      applyDoubleForgedTrait(target, '2026.12.14 (이중위조)');
     }
+  }
+
+  // v0.7 Act 1 Day 4+: 1 lurkerDemon; Day 5+: 1 fakePulse
+  if (day >= 4) {
+    const lurkerTarget = queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.doubleForged)
+      || queue.find((s) => s.kind === 'demon' && !s.isBoss);
+    if (lurkerTarget) applyLurkerTrait(lurkerTarget);
+  }
+  if (day >= 5) {
+    const fakeTarget = queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon && !s.doubleForged)
+      || queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon);
+    if (fakeTarget) applyFakePulseTrait(fakeTarget);
   }
 
   const fixedIndices = new Set();

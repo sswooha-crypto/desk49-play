@@ -3,9 +3,9 @@
  * Zero DOM dependencies so Node tests can run thousands of cases cleanly.
  */
 
-import { BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getDayConfig, UPGRADES, VERDICTS, generateDayQueue } from './data.js';
+import { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getDayConfig, getTodayDateKey, UPGRADES, VERDICTS, generateDayQueue } from './data.js';
 
-export { BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS };
+export { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getTodayDateKey };
 export const SAVE_KEY = 'desk49_save_v1';
 export const META_KEY = 'desk49_meta_v1';
 export const MAX_TRUST = 5;
@@ -16,12 +16,22 @@ export function createInitialMeta() {
     endingsSeen: [],
     bestStreak: 0,
     runsCleared: 0,
+    act2Unlocked: false,
+    act2Cleared: false,
+    dailyRecords: {},
   };
 }
 
 export function getMetaBonuses(meta) {
   const discoveredCount = Array.isArray(meta?.discoveredIds) ? meta.discoveredIds.length : 0;
   const endingsCount = Array.isArray(meta?.endingsSeen) ? meta.endingsSeen.length : 0;
+  const endingsSeen = Array.isArray(meta?.endingsSeen) ? meta.endingsSeen : [];
+  const act2Unlocked = !!(meta?.act2Unlocked || (meta?.runsCleared || 0) >= 1
+    || endingsSeen.some((e) => e === 'returned' || e === 'permanent' || e === 'corrupt'));
+  const act2Cleared = !!meta?.act2Cleared;
+  const dailyRecords = (meta?.dailyRecords && typeof meta.dailyRecords === 'object' && !Array.isArray(meta.dailyRecords))
+    ? meta.dailyRecords
+    : {};
   let title = '수습 차사';
   let startNyang = 0;
   let mirrorRadius = 0;
@@ -38,24 +48,66 @@ export function getMetaBonuses(meta) {
       payBonus += r.bonus.payBonus || 0;
     }
   }
-  return { discoveredCount, endingsCount, title, unlockedRewards, startNyang, mirrorRadius, maxSpirit, payBonus };
+  if (act2Cleared) {
+    title = '삼도천 대판관';
+  }
+  return {
+    discoveredCount,
+    endingsCount,
+    title,
+    unlockedRewards,
+    startNyang,
+    mirrorRadius,
+    maxSpirit,
+    payBonus,
+    act2Unlocked,
+    act2Cleared,
+    dailyRecords,
+  };
 }
 
 export function syncMetaFromState(meta, state) {
   const m = meta || createInitialMeta();
   if (!Array.isArray(m.discoveredIds)) m.discoveredIds = [];
   if (!Array.isArray(m.endingsSeen)) m.endingsSeen = [];
+  if (!m.dailyRecords || typeof m.dailyRecords !== 'object' || Array.isArray(m.dailyRecords)) {
+    m.dailyRecords = {};
+  }
   for (const id of (state?.discoveredIds || [])) {
     if (!m.discoveredIds.includes(id)) m.discoveredIds.push(id);
   }
-  if (state?.ending && !m.endingsSeen.includes(state.ending)) {
+  if (state?.ending && state.ending !== 'daily_done' && !m.endingsSeen.includes(state.ending)) {
     m.endingsSeen.push(state.ending);
   }
   if ((state?.bestStreak || 0) > (m.bestStreak || 0)) {
     m.bestStreak = state.bestStreak;
   }
-  if (state?.ending && state.ending !== 'fired' && state.phase === 'ending') {
+  const runMode = state?.mode || 'act1';
+  if (runMode === 'act1' && state?.ending && state.ending !== 'fired' && state.phase === 'ending') {
     m.runsCleared = Math.max(m.runsCleared || 0, 1);
+    m.act2Unlocked = true;
+  }
+  if (m.endingsSeen.some((e) => e === 'returned' || e === 'permanent' || e === 'corrupt')) {
+    m.act2Unlocked = true;
+  }
+  if (runMode === 'act2' && state?.ending === 'act2_master' && state?.phase === 'ending') {
+    m.act2Cleared = true;
+    m.act2Unlocked = true;
+  }
+  if (runMode === 'daily' && state?.ending === 'daily_done' && state?.dateKey && !state?.dailyRecorded) {
+    const k = String(state.dateKey);
+    const prev = m.dailyRecords[k] || { bestScore: 0, bestAcc: 0, bestStreak: 0, plays: 0, lastScore: 0 };
+    const score = Number(state.dailyScore || 0);
+    const acc = getAccuracy(state);
+    m.dailyRecords[k] = {
+      bestScore: Math.max(prev.bestScore || 0, score),
+      bestAcc: Math.max(prev.bestAcc || 0, acc),
+      bestStreak: Math.max(prev.bestStreak || 0, state.bestStreak || 0),
+      plays: (prev.plays || 0) + 1,
+      lastScore: score,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+    state.dailyRecorded = true;
   }
   return m;
 }
@@ -73,27 +125,47 @@ export function loadMeta() {
     const raw = localStorage.getItem(META_KEY);
     if (!raw) return createInitialMeta();
     const parsed = JSON.parse(raw);
+    const endingsSeen = Array.isArray(parsed?.endingsSeen) ? parsed.endingsSeen : [];
+    const runsCleared = Number(parsed?.runsCleared || 0);
+    const act2Unlocked = !!(parsed?.act2Unlocked || runsCleared >= 1
+      || endingsSeen.some((e) => e === 'returned' || e === 'permanent' || e === 'corrupt'));
     return {
       discoveredIds: Array.isArray(parsed?.discoveredIds) ? parsed.discoveredIds : [],
-      endingsSeen: Array.isArray(parsed?.endingsSeen) ? parsed.endingsSeen : [],
+      endingsSeen,
       bestStreak: Number(parsed?.bestStreak || 0),
-      runsCleared: Number(parsed?.runsCleared || 0),
+      runsCleared,
+      act2Unlocked,
+      act2Cleared: !!parsed?.act2Cleared,
+      dailyRecords: (parsed?.dailyRecords && typeof parsed.dailyRecords === 'object' && !Array.isArray(parsed.dailyRecords))
+        ? parsed.dailyRecords
+        : {},
     };
   } catch {
     return createInitialMeta();
   }
 }
 
-export function createInitialState(seed = Date.now() & 0xfffffff, meta = null) {
+export function createInitialState(seed = Date.now() & 0xfffffff, meta = null, options = {}) {
+  const mode = (options?.mode === 'act2' || options?.mode === 'daily') ? options.mode : 'act1';
+  const dateKey = mode === 'daily' ? String(options?.dateKey || getTodayDateKey()) : null;
   const metaBonuses = getMetaBonuses(meta);
+  const bailTarget = mode === 'act2' ? ACT2_BAIL_TARGET : (mode === 'daily' ? 0 : BAIL_TARGET);
+  const maxTrust = mode === 'act1' ? MAX_TRUST : 4;
+  const trust = mode === 'act1' ? 4 : 3;
+  const nyang = mode === 'act2' ? (80 + metaBonuses.startNyang) : (mode === 'daily' ? 0 : (60 + metaBonuses.startNyang));
   return {
     phase: 'title', // 'title' | 'playing' | 'day_summary' | 'ending'
+    mode,
+    dateKey,
+    dailyScore: 0,
+    dailyRecorded: false,
+    act2BossDefeated: false,
     seed,
     day: 1,
-    trust: 4,
-    maxTrust: MAX_TRUST,
-    nyang: 60 + metaBonuses.startNyang,
-    bailTarget: BAIL_TARGET,
+    trust,
+    maxTrust,
+    nyang,
+    bailTarget,
     auditHeat: 0,
     streak: 0,
     bestStreak: 0,
@@ -151,9 +223,10 @@ export function getMirrorRadius(state) {
 
 export function getMirrorSpiritStats(state) {
   const lv = state?.upgrades?.wide_mirror || 0;
+  const drainPerSec = state?.mode === 'act2' ? Math.round(34 * 1.30) : 34;
   return {
     maxSpirit: ([100, 125, 155, 185][lv] || 100) + (state?.metaBonuses?.maxSpirit || 0),
-    drainPerSec: 34,
+    drainPerSec,
     regenPerSec: [28, 35, 44, 54][lv] || 28,
   };
 }
@@ -171,7 +244,10 @@ export function getAuditDiscount(state) {
 
 export function getBailProgress(state) {
   const current = state?.nyang || 0;
-  const target = state?.bailTarget || BAIL_TARGET;
+  if (state?.mode === 'daily') {
+    return { current, target: 0, ratio: 1, remaining: 0, daysLeft: 1, met: false };
+  }
+  const target = state?.bailTarget || (state?.mode === 'act2' ? ACT2_BAIL_TARGET : BAIL_TARGET);
   const day = Math.max(1, state?.day || 1);
   return {
     current,
@@ -185,6 +261,7 @@ export function getBailProgress(state) {
 
 export function isSoulScanVerified(soul) {
   if (!soul || !soul.scan) return false;
+  if (soul.lurkerDemon) return !!soul.scan.lurkerRevealed;
   if (soul.kind === 'demon') return !!soul.scan.face;
   if (soul.kind === 'living') return !!soul.scan.chest;
   if (soul.kind === 'forged') return !!soul.scan.seal;
@@ -195,14 +272,27 @@ export function interrogateSoul(state) {
   const soul = getCurrentSoul(state);
   if (!soul) return { ok: false, reason: 'no_soul' };
   const count = soul.interrogateCount || 0;
-  const max = soul.maxInterrogations || (soul.interrogate2 ? 2 : 1);
+  const max = soul.maxInterrogations || (soul.interrogate3 ? 3 : (soul.interrogate2 ? 2 : 1));
   if (count >= max) return { ok: false, reason: 'already_interrogated' };
 
   const nextStage = count + 1;
   soul.interrogateCount = nextStage;
   soul.interrogated = nextStage >= max;
   state.totalInterrogations = (state.totalInterrogations || 0) + 1;
-  const pack = (nextStage === 2 && soul.interrogate2) ? soul.interrogate2 : soul.interrogate;
+  const pack = (nextStage === 3 && soul.interrogate3)
+    ? soul.interrogate3
+    : ((nextStage === 2 && soul.interrogate2) ? soul.interrogate2 : soul.interrogate);
+
+  let lurkerExposed = false;
+  if (soul.lurkerDemon && !soul.scan.lurkerRevealed) {
+    soul.scan.lurkerRevealed = true;
+    soul.scan.anomalyFound = true;
+    soul.scan.face = true;
+    soul.scan.everScanned = true;
+    soul.scan.faceHoldSec = Math.max(soul.scan.faceHoldSec || 0, 0.9);
+    lurkerExposed = true;
+  }
+
   return {
     ok: true,
     stage: nextStage,
@@ -211,6 +301,8 @@ export function interrogateSoul(state) {
     reply: pack?.reply || '글쎄요, 이상 없을 텐데요.',
     isGuilty: soul.kind === 'demon' || soul.kind === 'forged',
     visualAnomaly: soul.visualAnomaly || null,
+    lurkerExposed,
+    fakePulseExposed: !!soul.fakePulse,
   };
 }
 
@@ -256,28 +348,32 @@ export function timeoutRushSoul(state) {
 }
 
 export function shouldTriggerInspector(state) {
-  return !!(state && state.day === 5 && !state.inspectorDone && state.queueIdx === 2 && state.phase === 'playing');
+  return !!(state && state.mode !== 'daily' && state.day === 5 && !state.inspectorDone && state.queueIdx === 2 && state.phase === 'playing');
 }
 
 export function getInspectorEvent(state) {
   const pardonLv = state?.upgrades?.yama_pardon || 0;
+  const isAct2 = state?.mode === 'act2';
+  const rewardAmt = isAct2 ? 110 : 80;
+  const minorFine = isAct2 ? 80 : 60;
+  const majorFine = isAct2 ? 180 : 140;
   if ((state?.bribesAccepted || 0) === 0) {
     return {
       tier: 'clean',
-      title: '염라 감사관 불시 방문',
+      title: isAct2 ? '염라 특별 감찰관 방문' : '염라 감사관 불시 방문',
       speech: '제49번 창구 장부를 살펴봤소. 뇌물 한 푼 없는 청렴한 기록이구려. 포상을 내리겠소!',
       choices: [
-        { id: 'reward', label: '청렴 포상 수령 (+80냥 · 신뢰도 +1)' },
+        { id: 'reward', label: `청렴 포상 수령 (+${rewardAmt}냥 · 신뢰도 +1)` },
       ],
     };
   }
   if ((state?.auditHeat || 0) < 0.45) {
     return {
       tier: 'minor',
-      title: '염라 감사관 불시 방문',
+      title: isAct2 ? '염라 특별 감찰관 방문' : '염라 감사관 불시 방문',
       speech: '장부 끝자리가 살짝 어긋난 게 보이오. 소액 과태료로 정리할지, 소명할지 택하시오.',
       choices: [
-        { id: 'fine_minor', label: '과태료 60냥 납부 (감사 위험 0%)' },
+        { id: 'fine_minor', label: `과태료 ${minorFine}냥 납부 (감사 위험 0%)` },
         { id: 'bluff_minor', label: '잡아떼기 (50% 무사통과 / 실패 시 신뢰도 -1)' },
       ],
     };
@@ -286,11 +382,11 @@ export function getInspectorEvent(state) {
   if (pardonLv >= 1) {
     choices.push({ id: 'use_pardon', label: '염라 면죄부 제시 (무사통과 · 감사 -25%)' });
   }
-  choices.push({ id: 'fine_major', label: '중대 벌금 140냥 납부 (신뢰도 방어 · 감사 0%)' });
+  choices.push({ id: 'fine_major', label: `중대 벌금 ${majorFine}냥 납부 (신뢰도 방어 · 감사 0%)` });
   choices.push({ id: 'stall_major', label: '버티기 (신뢰도 -1 · 감사 위험 절반)' });
   return {
     tier: 'major',
-    title: '염라 감사관 긴급 감찰',
+    title: isAct2 ? '염라 특별 긴급 감찰' : '염라 감사관 긴급 감찰',
     speech: '노잣돈 흔적이 너무 짙소! 오늘 이 자리에서 바로 처분하겠소.',
     choices,
   };
@@ -298,21 +394,25 @@ export function getInspectorEvent(state) {
 
 export function resolveInspectorEvent(state, choiceId, rollOverride = null) {
   state.inspectorDone = true;
+  const isAct2 = state?.mode === 'act2';
+  const rewardAmt = isAct2 ? 110 : 80;
+  const minorFine = isAct2 ? 80 : 60;
+  const majorFine = isAct2 ? 180 : 140;
   let msg = '';
   let trustDelta = 0;
   let nyangDelta = 0;
 
   if (choiceId === 'reward') {
-    nyangDelta = 80;
+    nyangDelta = rewardAmt;
     state.nyang += nyangDelta;
     state.dayStats.integrityEarned += nyangDelta;
     if (state.trust < state.maxTrust) {
       state.trust += 1;
       trustDelta = 1;
     }
-    msg = '감사관 포상: +80냥 & 신뢰도 회복!';
+    msg = `감사관 포상: +${rewardAmt}냥 & 신뢰도 회복!`;
   } else if (choiceId === 'fine_minor') {
-    const pay = Math.min(state.nyang, 60);
+    const pay = Math.min(state.nyang, minorFine);
     state.nyang -= pay;
     nyangDelta = -pay;
     state.dayStats.integrityEarned -= pay;
@@ -334,7 +434,7 @@ export function resolveInspectorEvent(state, choiceId, rollOverride = null) {
     state.auditHeat = Math.max(0, +(state.auditHeat - 0.25).toFixed(3));
     msg = '염라 면죄부 제시로 무사 통과!';
   } else if (choiceId === 'fine_major') {
-    const pay = Math.min(state.nyang, 140);
+    const pay = Math.min(state.nyang, majorFine);
     state.nyang -= pay;
     nyangDelta = -pay;
     state.dayStats.integrityEarned -= pay;
@@ -362,7 +462,8 @@ export function startDay(state, dayNum = state.day) {
   state.day = Math.max(1, Math.floor(dayNum));
   state.phase = 'playing';
   state.ending = null;
-  const q = generateDayQueue(state.day, state.seed, state.usedSpecialIds);
+  const seedOrKey = state.mode === 'daily' ? Number(state.dateKey || getTodayDateKey()) : state.seed;
+  const q = generateDayQueue(state.day, seedOrKey, state.usedSpecialIds, state.mode || 'act1');
   state.queue = q;
   state.queueIdx = 0;
   for (const s of q) {
@@ -387,20 +488,43 @@ export function startDay(state, dayNum = state.day) {
   return getCurrentSoul(state);
 }
 
+export function advanceLurkerFocus(state, dtSec) {
+  const soul = getCurrentSoul(state);
+  if (!soul || !soul.lurkerDemon) return { revealed: false, newlyRevealed: false, holdSec: 0 };
+  if (soul.scan.lurkerRevealed) {
+    return { revealed: true, newlyRevealed: false, holdSec: soul.scan.faceHoldSec || 0.9 };
+  }
+  soul.scan.everScanned = true;
+  soul.scan.face = true;
+  soul.scan.faceHoldSec = +((soul.scan.faceHoldSec || 0) + Math.max(0, Number(dtSec) || 0)).toFixed(4);
+  if (soul.scan.faceHoldSec >= 0.9) {
+    soul.scan.lurkerRevealed = true;
+    soul.scan.anomalyFound = true;
+    return { revealed: true, newlyRevealed: true, holdSec: soul.scan.faceHoldSec, revealTag: soul.truth.revealTag };
+  }
+  return { revealed: false, newlyRevealed: false, holdSec: soul.scan.faceHoldSec };
+}
+
 export function recordMirrorScan(state, zone) {
   const soul = getCurrentSoul(state);
   if (!soul) return { anomalyTriggered: false };
   soul.scan.everScanned = true;
   let newlyFound = false;
+  let lurkerPending = false;
+  let fakePulseGlitch = false;
   if (zone === 'face') {
     soul.scan.face = true;
-    if (soul.kind === 'demon' && !soul.scan.anomalyFound) {
+    if (soul.lurkerDemon && !soul.scan.lurkerRevealed) {
+      lurkerPending = true;
+    } else if (soul.kind === 'demon' && !soul.scan.anomalyFound) {
       soul.scan.anomalyFound = true;
       newlyFound = true;
     }
   } else if (zone === 'chest') {
     soul.scan.chest = true;
-    if (soul.kind === 'living' && !soul.scan.anomalyFound) {
+    if (soul.fakePulse) {
+      fakePulseGlitch = true;
+    } else if (soul.kind === 'living' && !soul.scan.anomalyFound) {
       soul.scan.anomalyFound = true;
       newlyFound = true;
     }
@@ -411,7 +535,13 @@ export function recordMirrorScan(state, zone) {
       newlyFound = true;
     }
   }
-  return { anomalyTriggered: newlyFound, kind: soul.kind, revealTag: soul.truth.revealTag };
+  return {
+    anomalyTriggered: newlyFound,
+    lurkerPending,
+    fakePulseGlitch,
+    kind: soul.kind,
+    revealTag: soul.truth.revealTag,
+  };
 }
 
 export function decideBribe(state, decision) {
@@ -451,13 +581,15 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
   let scanBonus = 0;
   let rushBonus = 0;
   let doubleBonus = 0;
+  let lurkerBonus = 0;
+  let fakePulseBonus = 0;
   let isBossDefeated = false;
   let trustDelta = 0;
   let integrityBonus = 0;
   let note = '';
 
   const mult = getPayMultiplier(state);
-  const cfg = getDayConfig(state.day);
+  const cfg = getDayConfig(state.day, state.mode || 'act1');
 
   if (isBribeAccepted && verdictId === 'reincarnate' && expected === 'hell') {
     outcome = 'bribed_pass';
@@ -489,7 +621,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     state.streak += 1;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
     const streakBonus = Math.min(8, (state.streak - 1) * 2);
-    const baseRaw = 26 + streakBonus;
+    const baseRaw = (state.mode === 'act2' ? 30 : 26) + streakBonus;
     const scanMult = scanVerified ? 1.25 : 1.0;
     payDelta = Math.round(baseRaw * scanMult * mult);
     scanBonus = scanVerified ? Math.max(1, payDelta - Math.round(baseRaw * mult)) : 0;
@@ -506,26 +638,40 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       }
     }
 
-    // Bonus for beating urgent timer or uncovering double-forged culprit (face + seal scanned!)
+    // Bonus for beating urgent timer or uncovering double-forged/lurker/fakePulse culprits
     if (soul.rushTimerSec > 0 && rushRemainingSec > 0) {
       rushBonus = 20;
       state.dayStats.integrityEarned += rushBonus;
     }
+    if (soul.lurkerDemon && soul.scan.lurkerRevealed) {
+      lurkerBonus = 25;
+      state.dayStats.integrityEarned += lurkerBonus;
+    }
+    if (soul.fakePulse && soul.scan.chest && soul.scan.face) {
+      fakePulseBonus = 25;
+      state.dayStats.integrityEarned += fakePulseBonus;
+    }
     if (soul.doubleForged && soul.scan.face && soul.scan.seal) {
-      doubleBonus = soul.isBoss ? 60 : 35;
+      doubleBonus = soul.id === 'sp_blood_tyrant_true' ? 100 : (soul.isBoss ? 60 : 35);
       state.dayStats.integrityEarned += doubleBonus;
     }
     if (soul.isBoss && verdictId === 'hell') {
       isBossDefeated = true;
+      if (soul.id === 'sp_blood_tyrant_true') {
+        state.act2BossDefeated = true;
+      }
     }
 
-    state.nyang += payDelta + integrityBonus + rushBonus + doubleBonus;
+    const extraEarned = integrityBonus + rushBonus + doubleBonus + lurkerBonus + fakePulseBonus;
+    state.nyang += payDelta + extraEarned;
     state.dayStats.payEarned += payDelta;
 
-    const totalGain = payDelta + integrityBonus + rushBonus + doubleBonus;
+    const totalGain = payDelta + extraEarned;
     const extras = [];
     if (scanVerified) extras.push('감식 ×1.25');
     if (rushBonus > 0) extras.push(`신속 +${rushBonus}`);
+    if (lurkerBonus > 0) extras.push(`잠복적발 +${lurkerBonus}`);
+    if (fakePulseBonus > 0) extras.push(`가짜심박 +${fakePulseBonus}`);
     if (doubleBonus > 0) extras.push(soul.isBoss ? `마왕 이중적발 +${doubleBonus}` : `이중적발 +${doubleBonus}`);
     const extraTag = extras.length ? ` (${extras.join(' · ')})` : '';
     note = soul.kind === 'living'
@@ -597,6 +743,8 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     integrityBonus,
     rushBonus,
     doubleBonus,
+    lurkerBonus,
+    fakePulseBonus,
     isBossDefeated,
     trustDelta,
     note,
@@ -609,7 +757,30 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
 }
 
 export function finishDay(state, rollOverride = null) {
-  const cfg = getDayConfig(state.day);
+  if (state.mode === 'daily') {
+    const dailyScore = Math.max(0, state.nyang + state.totalCorrect * 50 + state.bestStreak * 15 - state.totalWrong * 60);
+    state.dailyScore = dailyScore;
+    state.phase = 'ending';
+    state.ending = 'daily_done';
+    state.history.push({
+      day: 1,
+      correct: state.dayStats.correct,
+      wrong: state.dayStats.wrong,
+      netNyang: state.dayStats.payEarned + state.dayStats.bribeEarned + state.dayStats.integrityEarned,
+      auditCaught: false,
+    });
+    return {
+      auditCaught: false,
+      auditTrustLost: 0,
+      auditMsg: '',
+      cleanDayBonus: 0,
+      cleanTrustRecovered: 0,
+      cleanMsg: '',
+      dailyScore,
+      ending: 'daily_done',
+    };
+  }
+  const cfg = getDayConfig(state.day, state.mode || 'act1');
   let auditCaught = false;
   let auditTrustLost = 0;
   let auditMsg = '';
@@ -695,8 +866,14 @@ export function finishDay(state, rollOverride = null) {
 
 export function computeEnding(state) {
   if (state.trust <= 0) return 'fired';
-  const target = state.bailTarget || BAIL_TARGET;
+  if (state.mode === 'daily') return 'daily_done';
+  const target = state.bailTarget || (state.mode === 'act2' ? ACT2_BAIL_TARGET : BAIL_TARGET);
   const acc = state.totalJudged > 0 ? state.totalCorrect / state.totalJudged : 1;
+  if (state.mode === 'act2') {
+    if (state.nyang >= target && acc >= 0.82 && state.bribesAccepted <= 1) return 'act2_master';
+    if (state.bribesAccepted >= 4 || (state.bribesAccepted >= 3 && state.nyang >= target)) return 'corrupt';
+    return 'permanent';
+  }
   if (state.bribesAccepted >= 4 || (state.bribesAccepted >= 3 && state.nyang >= target)) return 'corrupt';
   if (state.nyang >= target && acc >= 0.80 && state.bribesAccepted <= 1) return 'returned';
   return 'permanent';
@@ -704,6 +881,22 @@ export function computeEnding(state) {
 
 export function getEndingInfo(endingId) {
   const map = {
+    act2_master: {
+      id: 'act2_master',
+      grade: 'S+',
+      badge: '2막 제패 · 삼도천 대판관',
+      title: '염라 특별 창구 제패',
+      desc: '7일간의 염라 특별 창구와 흑천마 진체를 완파했습니다! 삼도천 대판관 칭호와 S+ 직인이 영구 기록됩니다.',
+      col: '#B8322A',
+    },
+    daily_done: {
+      id: 'daily_done',
+      grade: 'D',
+      badge: '오늘의 창구 완주',
+      title: '일일 근무 기록 완료',
+      desc: '오늘의 고정 시드 손님 7명을 모두 심판했습니다. 지인들과 점수와 정확도를 비교해 보세요!',
+      col: '#2A6F68',
+    },
     fired: {
       id: 'fired',
       grade: 'F',
@@ -785,7 +978,12 @@ export function loadGame() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed.day !== 'number') return null;
-    if (typeof parsed.bailTarget !== 'number') parsed.bailTarget = BAIL_TARGET;
+    if (typeof parsed.bailTarget !== 'number') parsed.bailTarget = parsed.mode === 'act2' ? ACT2_BAIL_TARGET : BAIL_TARGET;
+    if (typeof parsed.mode !== 'string') parsed.mode = 'act1';
+    if (parsed.dateKey === undefined) parsed.dateKey = null;
+    if (typeof parsed.dailyScore !== 'number') parsed.dailyScore = 0;
+    if (typeof parsed.dailyRecorded !== 'boolean') parsed.dailyRecorded = false;
+    if (typeof parsed.act2BossDefeated !== 'boolean') parsed.act2BossDefeated = false;
     if (typeof parsed.scanVerifiedCount !== 'number') parsed.scanVerifiedCount = 0;
     if (typeof parsed.unscannedStamps !== 'number') parsed.unscannedStamps = 0;
     if (typeof parsed.totalInterrogations !== 'number') parsed.totalInterrogations = 0;

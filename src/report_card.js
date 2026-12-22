@@ -77,30 +77,42 @@ export function generateReportCardDataUrl(state, isMidPreview = false) {
 
   const acc = getAccuracy(state);
   const bp = getBailProgress(state);
+  const isDaily = state?.mode === 'daily' && !isMidPreview;
+  const isAct2 = state?.mode === 'act2';
   const endInfo = isMidPreview
     ? {
       id: 'mid',
       grade: acc >= 90 ? 'S' : (acc >= 75 ? 'A' : (acc >= 60 ? 'B' : 'C')),
-      badge: `${state.day}일차 근무 중 · 보석금 ${Math.round(bp.ratio * 100)}%`,
+      badge: `${isAct2 ? '2막 ' : ''}${state.day}일차 근무 중 · 보석금 ${Math.round(bp.ratio * 100)}%`,
       title: state.mistakes.length > 0 ? '수습 차사 중간 시말서' : '무결점 중간 보고서',
       col: state.mistakes.length > 0 ? PALETTE.sealRed : PALETTE.jade,
     }
     : getEndingInfo(state.ending || (state.trust <= 0 ? 'fired' : 'permanent'));
+  const isAct2Master = !isMidPreview && endInfo.id === 'act2_master';
 
   // Header rules (clean Hanji bureaucracy style)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = PALETTE.woodBorder;
   ctx.font = `800 20px ${FONT_SERIF}`;
-  ctx.fillText('삼도천 출입국 관리사무소 · 제49번 창구', W / 2, 102);
+  ctx.fillText(
+    isAct2Master || isAct2
+      ? '삼도천 출입국 관리사무소 · 특별 창구 2막'
+      : (isDaily ? `삼도천 출입국 관리사무소 · 오늘의 창구` : '삼도천 출입국 관리사무소 · 제49번 창구'),
+    W / 2,
+    102,
+  );
 
   ctx.fillStyle = PALETTE.ink;
-  ctx.font = `900 42px ${FONT_SERIF}`;
-  ctx.fillText(
-    isMidPreview ? '중간 근무 평가서' : (endInfo.id === 'fired' ? '오판 시말서 · 파면장' : '염라국 귀환 정산서'),
-    W / 2,
-    152,
-  );
+  ctx.font = `900 ${isDaily ? 34 : 40}px ${FONT_SERIF}`;
+  const headerTitle = isMidPreview
+    ? '중간 근무 평가서'
+    : (isAct2Master
+      ? '염라 특별 창구 · 2막 제패'
+      : (isDaily
+        ? `오늘의 창구 기록서 (${state.dateKey || ''})`
+        : (endInfo.id === 'fired' ? '오판 시말서 · 파면장' : '염라국 귀환 정산서')));
+  ctx.fillText(headerTitle, W / 2, 152);
 
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = 3;
@@ -130,7 +142,7 @@ export function generateReportCardDataUrl(state, isMidPreview = false) {
   ctx.arc(0, 0, 60, 0, Math.PI * 2);
   ctx.stroke();
   ctx.fillStyle = endInfo.col;
-  ctx.font = `900 72px ${FONT_SERIF}`;
+  ctx.font = `900 ${endInfo.grade.length >= 2 ? 56 : 72}px ${FONT_SERIF}`;
   ctx.fillText(endInfo.grade, 0, 4);
   ctx.restore();
 
@@ -139,41 +151,76 @@ export function generateReportCardDataUrl(state, isMidPreview = false) {
   ctx.fillText(endInfo.title, W / 2, 396);
   ctx.fillStyle = PALETTE.woodBorder;
   ctx.font = `800 18px ${FONT_SANS}`;
-  const titleBadge = state?.metaBonuses?.title ? ` · 칭호 [${state.metaBonuses.title}]` : '';
-  ctx.fillText(`${endInfo.badge}${titleBadge}`, W / 2, 432);
+  const displayTitle = isAct2Master ? '삼도천 대판관' : (state?.metaBonuses?.title || '');
+  const titleBadge = displayTitle ? ` · 칭호 [${displayTitle}]` : '';
+  const subLine = isAct2Master ? '2막 제패 · S+ · 칭호 [삼도천 대판관]' : `${endInfo.badge}${titleBadge}`;
+  ctx.fillText(subLine, W / 2, 432);
 
-  // Bail progress bar on parchment
+  // Bail progress bar OR Daily score banner on parchment
   const barX = 76;
   const barY = 468;
   const barW = W - 152;
-  ctx.textAlign = 'left';
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = `800 18px ${FONT_SERIF}`;
-  ctx.fillText('이승 귀환 보석금', barX, barY);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = bp.met ? PALETTE.jade : PALETTE.sealRed;
-  ctx.font = `900 18px ${FONT_SANS}`;
-  ctx.fillText(`${state.nyang.toLocaleString()} / ${(bp.target || BAIL_TARGET).toLocaleString()}냥 (${Math.round(bp.ratio * 100)}%)`, barX + barW, barY);
+  if (isDaily) {
+    const rec = state?.metaBonuses?.dailyRecords?.[String(state?.dateKey || '')];
+    const bestScore = Math.max(state.dailyScore || 0, rec?.bestScore || 0);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.ink;
+    ctx.font = `800 18px ${FONT_SERIF}`;
+    ctx.fillText(`오늘의 창구 점수 (시드 ${state.dateKey || ''})`, barX, barY);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PALETTE.jade;
+    ctx.font = `900 18px ${FONT_SANS}`;
+    ctx.fillText(`최고 ${bestScore.toLocaleString()}점`, barX + barW, barY);
 
-  roundRect(ctx, barX, barY + 18, barW, 20, 4);
-  ctx.fillStyle = PALETTE.hanjiShade;
-  ctx.fill();
-  ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
+    roundRect(ctx, barX, barY + 18, barW, 20, 4);
+    ctx.fillStyle = PALETTE.hanjiShade;
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
 
-  const fillW = Math.max(8, Math.round((barW - 4) * bp.ratio));
-  roundRect(ctx, barX + 2, barY + 20, fillW, 16, 2);
-  ctx.fillStyle = bp.met ? PALETTE.jade : PALETTE.brass;
-  ctx.fill();
+    const ratio = bestScore > 0 ? Math.min(1, (state.dailyScore || 0) / bestScore) : 1;
+    const fillW = Math.max(8, Math.round((barW - 4) * ratio));
+    roundRect(ctx, barX + 2, barY + 20, fillW, 16, 2);
+    ctx.fillStyle = PALETTE.jade;
+    ctx.fill();
+  } else {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.ink;
+    ctx.font = `800 18px ${FONT_SERIF}`;
+    ctx.fillText(isAct2 ? '2막 귀환 보석금' : '이승 귀환 보석금', barX, barY);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = bp.met ? PALETTE.jade : PALETTE.sealRed;
+    ctx.font = `900 18px ${FONT_SANS}`;
+    ctx.fillText(`${state.nyang.toLocaleString()} / ${(bp.target || BAIL_TARGET).toLocaleString()}냥 (${Math.round(bp.ratio * 100)}%)`, barX + barW, barY);
+
+    roundRect(ctx, barX, barY + 18, barW, 20, 4);
+    ctx.fillStyle = PALETTE.hanjiShade;
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    const fillW = Math.max(8, Math.round((barW - 4) * bp.ratio));
+    roundRect(ctx, barX + 2, barY + 20, fillW, 16, 2);
+    ctx.fillStyle = bp.met ? PALETTE.jade : PALETTE.brass;
+    ctx.fill();
+  }
 
   // 2x2 Stats Grid
-  const stats = [
-    { label: '근무 일수', val: `${state.day}일차` },
-    { label: '판정 정확도', val: `${acc}% (${state.totalCorrect}/${state.totalJudged})` },
-    { label: '감식 / 최고 연속', val: `${state.scanVerifiedCount || 0}건 / ${state.bestStreak || 0}연속` },
-    { label: '뇌물 / 적발', val: `${state.bribesAccepted}회 / ${state.bribesCaught}회` },
-  ];
+  const stats = isDaily
+    ? [
+      { label: '일일 점수', val: `${(state.dailyScore || 0).toLocaleString()}점` },
+      { label: '판정 정확도', val: `${acc}% (${state.totalCorrect}/${state.totalJudged})` },
+      { label: '최고 연속', val: `${state.bestStreak || 0}연속` },
+      { label: '감식 / 추궁', val: `${state.scanVerifiedCount || 0}건 / ${state.totalInterrogations || 0}회` },
+    ]
+    : [
+      { label: '근무 일수', val: `${isAct2 ? '2막 ' : ''}${state.day}일차` },
+      { label: '판정 정확도', val: `${acc}% (${state.totalCorrect}/${state.totalJudged})` },
+      { label: '감식 / 최고 연속', val: `${state.scanVerifiedCount || 0}건 / ${state.bestStreak || 0}연속` },
+      { label: '뇌물 / 적발', val: `${state.bribesAccepted}회 / ${state.bribesCaught}회` },
+    ];
   const gx0 = 76;
   const gy0 = 532;
   const gw = (W - 176) / 2;
@@ -229,7 +276,13 @@ export function generateReportCardDataUrl(state, isMidPreview = false) {
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.sealRed;
   ctx.font = `900 21px ${FONT_SERIF}`;
-  ctx.fillText('[염라대왕 직인 印]', W - 78, 898);
+  ctx.fillText(
+    isAct2Master
+      ? '[2막 제패 · S+]'
+      : (isDaily ? '[오늘의 창구 印]' : '[염라대왕 직인 印]'),
+    W - 78,
+    898,
+  );
 
   return c.toDataURL('image/png');
 }

@@ -19,6 +19,8 @@ export class DeskAudio {
     this.sfxVol = 0.85;
     this._lastPingAt = 0;
     this._lastFogAt = 0;
+    this._lastLurkerTensionAt = 0;
+    this._lastFakeGlitchAt = 0;
     this._duckTimer = null;
   }
 
@@ -320,5 +322,33 @@ export class DeskAudio {
     this._tone({ type: 'sine', freq: 92, freqEnd: 38, dur: 0.65, gain: 0.34, attack: 0.006 });
     this._tone({ type: 'sine', freq: 92, freqEnd: 38, dur: 0.65, gain: 0.30, attack: 0.006, delay: 0.32 });
     this._tone({ type: 'triangle', freq: 622, freqEnd: 587, dur: 0.80, gain: 0.09, attack: 0.02, delay: 0.14 });
+  }
+
+  lurkerTension() {
+    const now = performance.now();
+    if (now - this._lastLurkerTensionAt < 420) return;
+    this._lastLurkerTensionAt = now;
+    this.unlock();
+    this._tone({ type: 'sine', freq: 72, freqEnd: 42, dur: 0.14, gain: 0.16, attack: 0.008 });
+    this._tone({ type: 'triangle', freq: 110, freqEnd: 68, dur: 0.12, gain: 0.07, attack: 0.01, delay: 0.05 });
+  }
+
+  lurkerReveal() {
+    this.unlock();
+    this.duckBgm(0.75);
+    this._tone({ type: 'sine', freq: 96, freqEnd: 44, dur: 0.42, gain: 0.34, attack: 0.004 });
+    this._tone({ type: 'sawtooth', freq: 523, freqEnd: 294, dur: 0.28, gain: 0.12, attack: 0.006 });
+    this._tone({ type: 'triangle', freq: 246, freqEnd: 164, dur: 0.36, gain: 0.18, attack: 0.008, delay: 0.03 });
+    this._noise({ dur: 0.18, gain: 0.20, bp: 820, q: 1.5, delay: 0.01 });
+  }
+
+  fakePulseGlitch() {
+    const now = performance.now();
+    if (now - this._lastFakeGlitchAt < 750) return;
+    this._lastFakeGlitchAt = now;
+    this.unlock();
+    this._tone({ type: 'sine', freq: 880, dur: 0.07, gain: 0.09, attack: 0.004 });
+    this._tone({ type: 'sawtooth', freq: 128, freqEnd: 62, dur: 0.16, gain: 0.13, attack: 0.003, delay: 0.07 });
+    this._noise({ dur: 0.12, gain: 0.15, bp: 460, q: 2.0, delay: 0.07 });
   }
 }
