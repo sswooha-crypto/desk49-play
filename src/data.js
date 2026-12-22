@@ -58,7 +58,7 @@ export const DAY_EDICTS = [
     briefing: '사망일은 다 오늘로 적혀 있다. 얼굴과 나이가 안 맞거나 말이 꼬이면 거울로 관인부터 비춰라.',
     auditBase: 0.10,
     bribeRate: 0.35,
-    weights: { normal: 0.28, demon: 0.26, forged: 0.26, living: 0.20 },
+    weights: { normal: 0.24, demon: 0.34, forged: 0.24, living: 0.18 },
   },
   {
     day: 3,
@@ -80,7 +80,7 @@ export const DAY_EDICTS = [
     briefing: '나처럼 멀쩡히 숨 쉬는데 끌려온 사람이 늘었다. 서류가 멀쩡해도 가슴부터 훑어라.',
     auditBase: 0.18,
     bribeRate: 0.40,
-    weights: { normal: 0.22, demon: 0.20, forged: 0.22, living: 0.36 },
+    weights: { normal: 0.20, demon: 0.28, forged: 0.20, living: 0.32 },
   },
   {
     day: 5,
@@ -327,7 +327,7 @@ export const SPECIAL_SOULS = [
     revealTag: '심장 박동 감지! (수명 48년 남음)',
   },
   {
-    id: 'sp_endoscopy_dad', minDay: 1, kind: 'living', archetype: 'officer', robeCol: '#2B3B45', accentCol: '#EFE5CE',
+    id: 'sp_endoscopy_dad', minDay: 2, kind: 'living', archetype: 'officer', robeCol: '#2B3B45', accentCol: '#EFE5CE',
     name: '정과장', age: 51, deathDate: SURFACE_TODAY, cause: '병원 시술 중 심정지 추정',
     speech: '저기 간호사님, 수면제 좀 더 넣으신 거 아니에요?',
     interrogate: {
@@ -391,7 +391,7 @@ export const SPECIAL_SOULS = [
     revealTag: '청정 영혼 · 이상 없음',
   },
   {
-    id: 'sp_gumiho_lady', minDay: 3, kind: 'demon', archetype: 'gisaeng', robeCol: '#7b222a', accentCol: '#9A6B2F',
+    id: 'sp_gumiho_lady', minDay: 1, kind: 'demon', archetype: 'gisaeng', robeCol: '#7b222a', accentCol: '#9A6B2F',
     name: '홍여울', age: 31, deathDate: SURFACE_TODAY, cause: '보름달 아래 산책 중 실족',
     speech: '호호, 전 간 같은 건 입에도 못 대는 순한 규수랍니다.',
     interrogate: {
@@ -955,9 +955,9 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = []) {
   const rng = mulberry32((seed * 2654435761 + day * 97471) >>> 0);
   const queue = [];
 
-  // v0.3 FIRST 10-SECOND HOOK: Soul #1 is demon (최빌라) with interactive 2-step tutorial!
+  // v0.6.2 FIRST DAY HOOK: Two demon reveals on Day 1 (#1 최빌라 tutorial + #4 기생 홍여울 twist!)
   if (day === 1) {
-    const d1Order = ['sp_villa_scammer', 'sp_kind_halmoni', 'sp_ramen_gamer', 'sp_endoscopy_dad'];
+    const d1Order = ['sp_villa_scammer', 'sp_kind_halmoni', 'sp_ramen_gamer', 'sp_gumiho_lady'];
     for (let i = 0; i < d1Order.length; i++) {
       const sid = d1Order[i];
       const sp = SPECIAL_SOULS.find((x) => x.id === sid);
@@ -986,6 +986,22 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = []) {
   while (queue.length < targetLen) {
     const kind = pickKind(rng, cfg.weights);
     queue.push(makeProceduralSoul(rng, kind, day, `d${day}_p_${queue.length}`));
+  }
+
+  // v0.6.2 Guarantee visible demon encounters every day (zero dry streaks!)
+  const minDemons = day === 4 ? 1 : 2;
+  let demonCount = queue.filter((s) => s.kind === 'demon').length;
+  for (let i = 0; i < queue.length && demonCount < minDemons; i++) {
+    if (!queue[i].isSpecial && (queue[i].kind === 'normal' || queue[i].kind === 'forged')) {
+      queue[i] = makeProceduralSoul(rng, 'demon', day, `d${day}_dm_${i}`);
+      demonCount++;
+    }
+  }
+  for (let i = 0; i < queue.length && demonCount < minDemons; i++) {
+    if (!queue[i].isSpecial && queue[i].kind !== 'demon') {
+      queue[i] = makeProceduralSoul(rng, 'demon', day, `d${day}_dmf_${i}`);
+      demonCount++;
+    }
   }
 
   for (let i = queue.length - 1; i > 0; i--) {

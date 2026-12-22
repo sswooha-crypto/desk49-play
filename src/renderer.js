@@ -795,6 +795,20 @@ export class DeskRenderer {
         g.addColorStop(1, 'rgba(28, 26, 24, 0)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, L.W, L.boothBottom);
+      } else if (s.kind === 'forged') {
+        const g = ctx.createRadialGradient(
+          L.faceZone.x + slideX,
+          L.faceZone.y + bob,
+          10,
+          L.faceZone.x + slideX,
+          L.faceZone.y + bob,
+          size * 0.44,
+        );
+        g.addColorStop(0, 'rgba(28, 26, 24, 0.34)');
+        g.addColorStop(0.65, 'rgba(184, 50, 42, 0.16)');
+        g.addColorStop(1, 'rgba(28, 26, 24, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, L.W, L.boothBottom);
       } else if (s.kind === 'living') {
         const beat = 0.5 + 0.5 * Math.sin(this.time * 8.4);
         const g = ctx.createRadialGradient(
@@ -818,8 +832,8 @@ export class DeskRenderer {
           L.faceZone.y + bob,
           size * 0.46,
         );
-        g.addColorStop(0, 'rgba(248, 242, 228, 0.42)');
-        g.addColorStop(0.55, 'rgba(42, 111, 104, 0.16)');
+        g.addColorStop(0, 'rgba(248, 242, 228, 0.44)');
+        g.addColorStop(0.55, 'rgba(42, 111, 104, 0.18)');
         g.addColorStop(1, 'rgba(42, 111, 104, 0)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, L.W, L.boothBottom);
@@ -845,7 +859,78 @@ export class DeskRenderer {
       ctx.restore();
     }
 
-    if (truthMode && s.kind === 'living') {
+    if (truthMode && s.kind === 'forged') {
+      // Visual clues on forged culprits inside mirror: ink-smudge wisps, temple cold sweat, collar red stain
+      const fx = L.faceZone.x + slideX;
+      const fy = L.faceZone.y + bob;
+      const wobble = Math.sin(this.time * 5.2) * 1.8;
+      ctx.save();
+      // Faint dark ink smudge arc over brow
+      ctx.strokeStyle = 'rgba(28, 26, 24, 0.52)';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(fx - size * 0.11, fy - size * 0.11 + wobble * 0.5, size * 0.055, 0.2, 2.5);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(184, 50, 42, 0.48)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(fx + size * 0.12, fy + size * 0.13 - wobble * 0.4, size * 0.06, 0.4, 2.7);
+      ctx.stroke();
+
+      // Two pale-jade cold sweat drops near temple
+      const drawDrop = (dxp, dyp, r) => {
+        ctx.beginPath();
+        ctx.moveTo(dxp, dyp - r * 1.6);
+        ctx.quadraticCurveTo(dxp + r * 1.2, dyp, dxp, dyp + r * 0.9);
+        ctx.quadraticCurveTo(dxp - r * 1.2, dyp, dxp, dyp - r * 1.6);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(170, 224, 212, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      };
+      drawDrop(fx + size * 0.13, fy - size * 0.04 + wobble, 4.2);
+      drawDrop(fx + size * 0.165, fy + size * 0.025 + wobble * 1.2, 3.0);
+
+      // Subtle red ink smear near collar prompting player to check seal below!
+      ctx.globalAlpha = 0.62;
+      ctx.fillStyle = PALETTE.sealRed;
+      ctx.beginPath();
+      ctx.ellipse(fx - size * 0.09, fy + size * 0.20, 12, 5, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (truthMode && s.kind === 'normal') {
+      // Pure jade-white tranquil motes confirming mirror passes clean
+      const fx = L.faceZone.x + slideX;
+      const fy = L.faceZone.y + bob;
+      ctx.save();
+      for (let i = 0; i < 4; i++) {
+        const ang = this.time * 1.1 + i * (Math.PI * 0.5);
+        const rx = fx + Math.cos(ang) * (size * 0.24);
+        const ry = fy + Math.sin(ang * 1.3) * (size * 0.16) - 6;
+        const a = 0.45 + 0.35 * Math.sin(this.time * 3.0 + i * 1.7);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = PALETTE.hanjiLight;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.8 + (i % 2) * 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (truthMode && s.kind === 'living') {
+      const fx = L.faceZone.x + slideX;
+      const fy = L.faceZone.y + bob + size * 0.16;
+      const rp = (this.time * 1.2) % 1;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125, 224, 210, 0.72)';
+      ctx.globalAlpha = 1 - rp;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 12 + rp * 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
       const cx = L.chestZone.x + slideX;
       const cy = L.chestZone.y + bob;
       const pulse = 0.5 + 0.5 * Math.sin(this.time * 8.4);

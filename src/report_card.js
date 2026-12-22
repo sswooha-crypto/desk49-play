@@ -96,7 +96,11 @@ export function generateReportCardDataUrl(state, isMidPreview = false) {
 
   ctx.fillStyle = PALETTE.ink;
   ctx.font = `900 42px ${FONT_SERIF}`;
-  ctx.fillText(endInfo.id === 'fired' ? '오판 시말서 · 파면장' : '염라국 귀환 정산서', W / 2, 152);
+  ctx.fillText(
+    isMidPreview ? '중간 근무 평가서' : (endInfo.id === 'fired' ? '오판 시말서 · 파면장' : '염라국 귀환 정산서'),
+    W / 2,
+    152,
+  );
 
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = 3;
