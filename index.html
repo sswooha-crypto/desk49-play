@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#3B2E23" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="저승창구 49번" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-180.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23efe5ce' stroke='%231c1a18' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23b8322a' stroke-width='5'/%3E%3Ctext x='32' y='40' font-size='22' text-anchor='middle' fill='%23b8322a' font-family='serif'%3E49%3C/text%3E%3C/svg%3E" />
+  <title>저승창구 49번 — 업경대 영혼 심판</title>
+  <style>
+    /* v0.3 Analog Hanji · Sumi Ink · Vermilion Seal · Celadon Jade 10-color palette */
+    :root {
+      --hanji: #efe5ce;
+      --hanji-shade: #dfcfaf;
+      --hanji-light: #f8f2e4;
+      --ink: #1c1a18;
+      --desk: #3b2e23;
+      --wood-border: #6e5a44;
+      --seal-red: #b8322a;
+      --jade: #2a6f68;
+      --brass: #9a6b2f;
+      --mist: #2b3b45;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      --font-serif: "AppleMyungjo", "Batang", "Noto Serif KR", Georgia, serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html {
+      width: 100%;
+      height: 100%;
+      background: var(--mist);
+    }
+
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(180deg, #223038 0%, var(--mist) 55%, #231c16 100%);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      overflow: hidden;
+    }
+
+    #app {
+      position: relative;
+      width: min(100vw, 430px);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--desk);
+      border-left: 2px solid var(--ink);
+      border-right: 2px solid var(--ink);
+      box-shadow: 0 12px 36px rgba(28, 26, 24, 0.45);
+      overflow: hidden;
+    }
+
+    /* ===== Top HUD: Hanji Attendance Ledger & Bail Progress ===== */
+    .hud-ledger {
+      flex: 0 0 auto;
+      background: linear-gradient(180deg, var(--hanji-light) 0%, var(--hanji) 100%);
+      border-bottom: 2px solid var(--ink);
+      padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 5px max(8px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .day-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 6px;
+      border-radius: 3px;
+      background: var(--desk);
+      border: 1.5px solid var(--ink);
+      color: var(--hanji-light);
+      font-size: 10.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      font-family: var(--font-serif);
+    }
+
+    .trust-seals {
+      display: inline-flex;
+      align-items: center;
+      gap: 2.5px;
+      padding: 2px 4px;
+      border-radius: 3px;
+      border: 1px solid var(--wood-border);
+      background: rgba(223, 207, 175, 0.5);
+    }
+
+    .seal-pip {
+      width: 9.5px;
+      height: 9.5px;
+      border-radius: 2px;
+      border: 1.3px solid var(--wood-border);
+      background: var(--hanji-shade);
+      display: inline-block;
+    }
+
+    .seal-pip.on {
+      background: var(--seal-red);
+      border-color: var(--ink);
+      box-shadow: inset 0 1px 0 rgba(248, 242, 228, 0.4);
+    }
+
+    .heat-tag {
+      display: none;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 3px;
+      background: var(--seal-red);
+      color: var(--hanji-light);
+      border: 1.5px solid var(--ink);
+      font-size: 10.5px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .wood-btn {
+      height: 25px;
+      padding: 0 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 3px;
+      background: var(--hanji-shade);
+      border: 1.5px solid var(--ink);
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 10.5px;
+      font-weight: 800;
+      font-family: var(--font-serif);
+      box-shadow: 0 2px 0 var(--wood-border);
+      white-space: nowrap;
+    }
+
+    .wood-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 var(--wood-border);
+    }
+
+    .bail-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .bail-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--desk);
+      white-space: nowrap;
+      font-family: var(--font-serif);
+    }
+
+    .bail-track {
+      position: relative;
+      flex: 1;
+      height: 10px;
+      background: var(--hanji-shade);
+      border: 1.5px solid var(--ink);
+      border-radius: 2px;
+      overflow: hidden;
+      min-width: 48px;
+    }
+
+    .bail-fill {
+      height: 100%;
+      width: 4%;
+      background: var(--jade);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .bail-fill.met { background: var(--brass); }
+
+    .bail-val {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .bail-val.met { color: var(--jade); }
+
+    /* Daily Edict Strip */
+    .edict-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px max(9px, env(safe-area-inset-right)) 4px max(9px, env(safe-area-inset-left));
+      background: var(--hanji-light);
+      border-bottom: 2px solid var(--ink);
+      border-left: 4px solid var(--seal-red);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink);
+      flex: 0 0 auto;
+      white-space: nowrap;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .edict-tag {
+      padding: 1px 5px;
+      border-radius: 2px;
+      background: var(--seal-red);
+      color: var(--hanji-light);
+      font-size: 10px;
+      font-weight: 900;
+      flex: 0 0 auto;
+      font-family: var(--font-serif);
+    }
+
+    .edict-txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1;
+    }
+
+    /* ===== Main Interactive Stage ===== */
+    .stage-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 210px;
+      width: 100%;
+      background: var(--mist);
+      overflow: hidden;
+    }
+
+    #deskCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #deskCanvas:active { cursor: grabbing; }
+
+    /* One-line daily narrative briefing slip */
+    .day-briefing {
+      position: absolute;
+      top: 4px;
+      left: 8px;
+      right: 8px;
+      background: rgba(248, 242, 228, 0.96);
+      border: 2px solid var(--ink);
+      border-left: 5px solid var(--seal-red);
+      border-radius: 3px;
+      padding: 5px 26px 5px 9px;
+      box-shadow: 0 4px 10px rgba(28, 26, 24, 0.32);
+      z-index: 14;
+      display: none;
+      cursor: pointer;
+    }
+
+    .day-briefing::after {
+      content: "×";
+      position: absolute;
+      top: 4px;
+      right: 8px;
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--wood-border);
+    }
+
+    .day-briefing.show { display: block; }
+
+    .brief-hdr {
+      font-family: var(--font-serif);
+      font-size: 10.5px;
+      font-weight: 900;
+      color: var(--seal-red);
+      margin-bottom: 1px;
+    }
+
+    .brief-txt {
+      font-size: 10.5px;
+      line-height: 1.32;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Toast pill tucked cleanly at top sky seam */
+    .toast {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100% - 16px);
+      padding: 4px 10px;
+      border-radius: 3px;
+      background: var(--hanji-light);
+      border: 2px solid var(--ink);
+      color: var(--ink);
+      font-size: 10.5px;
+      font-weight: 800;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+      z-index: 16;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 3px 8px rgba(28, 26, 24, 0.35);
+    }
+
+    .toast.show { opacity: 1; }
+    .toast.below-placard { top: 30px; }
+    .toast.bad { border-color: var(--seal-red); color: var(--seal-red); }
+    .toast.good { border-color: var(--jade); color: var(--jade); }
+
+    /* Bribe envelope floating near bottom seam of pass card */
+    .bribe-banner {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 4px;
+      background: var(--hanji);
+      border: 2px solid var(--brass);
+      border-left: 5px solid var(--seal-red);
+      box-shadow: 0 4px 10px rgba(28, 26, 24, 0.42);
+      z-index: 12;
+    }
+
+    .bribe-banner.open { display: flex; }
+    .bribe-copy { min-width: 0; flex: 1; }
+
+    .bribe-title {
+      font-size: 10.5px;
+      font-weight: 900;
+      color: var(--seal-red);
+      line-height: 1.2;
+      font-family: var(--font-serif);
+    }
+
+    .bribe-pitch {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .bribe-btns { display: flex; gap: 4px; flex: 0 0 auto; }
+
+    .b-btn {
+      border: 1.8px solid var(--ink);
+      border-radius: 3px;
+      padding: 5px 8px;
+      font-size: 10.5px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .b-btn.accept { background: var(--brass); color: var(--hanji-light); }
+    .b-btn.refuse { background: var(--hanji-light); color: var(--ink); }
+    .b-btn:active { transform: translateY(1px); }
+
+    /* ===== Desk Action Strip: Mirror Spirit Bar + Interrogate Button ===== */
+    .desk-tools {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px max(9px, env(safe-area-inset-right)) 4px max(9px, env(safe-area-inset-left));
+      background: var(--hanji);
+      border-top: 2px solid var(--ink);
+      border-bottom: 1px solid var(--wood-border);
+      min-width: 0;
+    }
+
+    .spirit-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .spirit-label {
+      font-family: var(--font-serif);
+      font-size: 10.5px;
+      font-weight: 900;
+      color: var(--desk);
+      white-space: nowrap;
+    }
+
+    .spirit-label.fogged {
+      color: var(--seal-red);
+    }
+
+    .spirit-track {
+      flex: 1;
+      height: 8px;
+      background: var(--hanji-shade);
+      border: 1.5px solid var(--ink);
+      border-radius: 2px;
+      overflow: hidden;
+      min-width: 56px;
+    }
+
+    .spirit-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--jade);
+      transition: background 0.15s ease;
+    }
+
+    .spirit-fill.low { background: var(--brass); }
+    .spirit-fill.fogged { background: var(--seal-red); }
+
+    .interrogate-btn {
+      flex: 0 0 auto;
+      padding: 4px 10px;
+      border-radius: 3px;
+      border: 1.8px solid var(--ink);
+      background: var(--hanji-light);
+      color: var(--seal-red);
+      font-family: var(--font-serif);
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 2px 0 var(--wood-border);
+      white-space: nowrap;
+    }
+
+    .interrogate-btn:active:not(:disabled) {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 var(--wood-border);
+    }
+
+    .interrogate-btn:disabled {
+      color: var(--wood-border);
+      border-color: var(--wood-border);
+      background: var(--hanji-shade);
+      box-shadow: none;
+      cursor: default;
+    }
+
+    /* ===== Bottom Physical Wooden Stamp Rack & Vermilion Inkpad ===== */
+    .stamp-dock {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: 50px repeat(3, 1fr);
+      align-items: center;
+      gap: 6px;
+      padding: 7px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      background: linear-gradient(180deg, #4b3b2d 0%, var(--desk) 100%);
+      border-top: 2.5px solid var(--ink);
+      box-shadow: inset 0 2px 0 rgba(239, 229, 206, 0.16);
+    }
+
+    .inkpad {
+      width: 46px;
+      height: 46px;
+      margin: 0 auto;
+      border-radius: 50%;
+      background: var(--desk);
+      border: 2.5px solid var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 0 var(--ink), inset 0 2px 4px rgba(28, 26, 24, 0.5);
+      transition: transform 0.12s ease;
+    }
+
+    .inkpad.dab { transform: scale(0.9); }
+
+    .inkpad-inner {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 35%, #cf473e 0%, var(--seal-red) 72%, #85221c 100%);
+      border: 1.5px solid var(--wood-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--hanji-light);
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .stamp-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 52px;
+      padding: 4px 4px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, var(--hanji-light) 0%, var(--hanji) 100%);
+      border: 2px solid var(--ink);
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--ink), inset 0 1px 0 #ffffff;
+      transition: transform 0.08s ease;
+    }
+
+    .stamp-btn::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .stamp-btn.hell::before { background: var(--seal-red); }
+    .stamp-btn.reincarnate::before { background: var(--jade); }
+    .stamp-btn.living::before { background: var(--brass); }
+
+    .stamp-btn.tutorial-focus {
+      border-color: var(--seal-red);
+      box-shadow: 0 0 0 3px rgba(184, 50, 42, 0.45), 0 4px 0 var(--ink);
+      animation: tutPulse 0.9s ease-in-out infinite alternate;
+    }
+
+    @keyframes tutPulse {
+      from { box-shadow: 0 0 0 2px rgba(184, 50, 42, 0.30), 0 4px 0 var(--ink); }
+      to { box-shadow: 0 0 0 5px rgba(184, 50, 42, 0.65), 0 4px 0 var(--ink); }
+    }
+
+    .stamp-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--ink);
+      animation: none;
+    }
+
+    .stamp-btn:disabled { opacity: 0.55; cursor: default; }
+
+    .stamp-glyph {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1;
+      margin-top: 3px;
+    }
+
+    .stamp-btn.hell .stamp-glyph { color: var(--seal-red); }
+    .stamp-btn.reincarnate .stamp-glyph { color: var(--jade); }
+    .stamp-btn.living .stamp-glyph { color: var(--brass); }
+
+    .stamp-label { font-size: 12px; font-weight: 900; line-height: 1.1; color: var(--ink); }
+    .stamp-sub { font-size: 9px; font-weight: 700; color: var(--wood-border); line-height: 1; }
+
+    /* ===== Overlays ===== */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      background: rgba(28, 26, 24, 0.72);
+      padding: max(22px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+      z-index: 30;
+      overflow-y: auto;
+    }
+
+    .overlay.open { display: flex; }
+
+    /* ===== Title Screen ===== */
+    .title-screen {
+      padding: 0;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      background: var(--mist);
+      overflow: hidden;
+    }
+
+    .title-keyart {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center bottom;
+      z-index: 0;
+    }
+
+    .title-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(43, 59, 69, 0.56) 0%, rgba(43, 59, 69, 0.14) 44%, rgba(28, 26, 24, 0.58) 100%);
+      z-index: 1;
+    }
+
+    .title-doc {
+      position: relative;
+      z-index: 2;
+      margin: max(18px, env(safe-area-inset-top)) 14px 0;
+      width: calc(100% - 28px);
+      max-width: 348px;
+      background: rgba(239, 229, 206, 0.94);
+      border: 2.5px solid var(--ink);
+      border-radius: 4px;
+      padding: 13px 14px 12px;
+      box-shadow: 0 8px 20px rgba(28, 26, 24, 0.42);
+    }
+
+    .title-doc::after {
+      content: "착오접수";
+      position: absolute;
+      top: 34px;
+      right: 10px;
+      transform: rotate(10deg);
+      border: 2px solid var(--seal-red);
+      color: var(--seal-red);
+      font-family: var(--font-serif);
+      font-size: 9.5px;
+      font-weight: 900;
+      padding: 2px 5px;
+      border-radius: 2px;
+      background: rgba(248, 242, 228, 0.88);
+    }
+
+    .title-kicker {
+      font-family: var(--font-serif);
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--wood-border);
+      letter-spacing: 0.4px;
+      margin-bottom: 4px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 31px;
+      font-weight: 900;
+      letter-spacing: -0.6px;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+
+    .game-title span { color: var(--seal-red); }
+    .title-rule-line { height: 1.5px; background: var(--ink); margin: 8px 0; }
+    .game-sub { margin: 0; font-size: 12px; line-height: 1.48; color: var(--desk); font-weight: 700; }
+    .game-sub b { color: var(--seal-red); }
+
+    .title-cta {
+      position: relative;
+      z-index: 2;
+      width: calc(100% - 28px);
+      max-width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 4px;
+      border: 2.5px solid var(--ink);
+      background: var(--seal-red);
+      color: var(--hanji-light);
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--ink);
+    }
+
+    .btn-primary:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 4px;
+      border: 2px solid var(--ink);
+      background: var(--hanji);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--wood-border);
+    }
+
+    .btn-secondary:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--wood-border); }
+
+    /* ===== Wooden Clipboard Sheet ===== */
+    .clipboard {
+      position: relative;
+      background: var(--hanji);
+      border: 2.5px solid var(--ink);
+      border-radius: 4px;
+      padding: 18px 14px 14px;
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      box-shadow: 0 6px 0 var(--desk), 0 12px 28px rgba(28, 26, 24, 0.5);
+    }
+
+    .clipboard::before {
+      content: "결재판";
+      position: absolute;
+      top: -11px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--desk);
+      color: var(--hanji-light);
+      border: 2px solid var(--ink);
+      border-radius: 3px;
+      padding: 1px 16px;
+      font-family: var(--font-serif);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 1px;
+    }
+
+    .panel-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 7px;
+    }
+
+    .panel-title { margin: 0; font-family: var(--font-serif); font-size: 18px; font-weight: 900; color: var(--ink); }
+
+    .sum-bail {
+      background: var(--hanji-light);
+      border: 1.5px solid var(--wood-border);
+      border-radius: 3px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .sum-bail-top { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .sum-bail .bail-track { flex: 0 0 11px; height: 11px; width: 100%; }
+    .sum-bail-note { font-size: 10px; color: var(--wood-border); font-weight: 700; }
+
+    .sum-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .sum-box { background: var(--hanji-light); border: 1.5px solid var(--wood-border); border-radius: 3px; padding: 7px 9px; }
+    .sum-k { font-size: 10px; color: var(--wood-border); font-weight: 800; }
+    .sum-v { font-size: 15.5px; color: var(--ink); font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+    .audit-box { padding: 7px 10px; border-radius: 3px; font-size: 11.5px; font-weight: 800; border: 1.5px solid var(--seal-red); background: rgba(184, 50, 42, 0.12); color: var(--seal-red); }
+    .audit-box.ok { border-color: var(--jade); background: rgba(42, 111, 104, 0.12); color: var(--jade); }
+
+    .up-list { display: flex; flex-direction: column; gap: 6px; }
+    .up-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 9px; border-radius: 3px; background: var(--hanji-light); border: 1.5px solid var(--wood-border); }
+    .up-info { min-width: 0; flex: 1; }
+    .up-name { font-size: 12.5px; font-weight: 900; color: var(--ink); }
+    .up-name span { color: var(--jade); font-size: 10.5px; margin-left: 3px; }
+    .up-desc { font-size: 10px; color: var(--wood-border); margin-top: 2px; font-weight: 700; }
+
+    .up-btn {
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      border-radius: 3px;
+      border: 2px solid var(--ink);
+      background: var(--brass);
+      color: var(--hanji-light);
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .up-btn:disabled { border-color: var(--wood-border); background: var(--hanji-shade); color: var(--wood-border); box-shadow: none; cursor: default; }
+
+    .report-img { width: 100%; max-width: 280px; margin: 0 auto; border-radius: 4px; border: 2px solid var(--ink); display: block; }
+    .codex-list { display: flex; flex-direction: column; gap: 5px; max-height: 52dvh; overflow-y: auto; }
+    .codex-row { padding: 7px 9px; border-radius: 3px; background: var(--hanji-light); border: 1.5px solid var(--wood-border); font-size: 11px; color: var(--ink); }
+    .codex-row b { color: var(--seal-red); font-family: var(--font-serif); }
+    .codex-row.locked { color: var(--wood-border); background: var(--hanji-shade); }
+    .btn-row { display: flex; gap: 8px; }
+
+    /* v0.4 Inspector modal, 3-cut Epilogue, Codex Meta Rewards */
+    .ins-hero {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--hanji-light);
+      border: 1.5px solid var(--wood-border);
+      border-radius: 3px;
+      padding: 8px 10px;
+    }
+
+    .ins-portrait {
+      width: 68px;
+      height: 68px;
+      border-radius: 4px;
+      border: 2px solid var(--ink);
+      background: var(--mist);
+      object-fit: cover;
+      flex: 0 0 auto;
+    }
+
+    .ins-speech {
+      font-size: 11.5px;
+      line-height: 1.44;
+      font-weight: 700;
+      color: var(--ink);
+      min-width: 0;
+      word-break: keep-all;
+    }
+
+    .ins-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .epilogue-cuts {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .epi-row {
+      display: flex;
+      gap: 7px;
+      align-items: flex-start;
+      background: var(--hanji-light);
+      border: 1.5px solid var(--wood-border);
+      border-left: 4px solid var(--seal-red);
+      border-radius: 3px;
+      padding: 5px 8px;
+      font-size: 10.5px;
+      line-height: 1.38;
+      color: var(--ink);
+      word-break: keep-all;
+    }
+
+    .epi-beat {
+      font-family: var(--font-serif);
+      font-weight: 900;
+      color: var(--seal-red);
+      flex: 0 0 auto;
+      font-size: 10px;
+      padding-top: 1px;
+    }
+
+    .epi-body b {
+      display: block;
+      font-family: var(--font-serif);
+      color: var(--desk);
+      margin-bottom: 1px;
+    }
+
+    .meta-box {
+      background: var(--hanji-light);
+      border: 1.5px solid var(--wood-border);
+      border-radius: 3px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .meta-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .meta-chips {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+    }
+
+    .meta-chip {
+      padding: 4px 6px;
+      border-radius: 2px;
+      border: 1.2px solid var(--wood-border);
+      background: var(--hanji-shade);
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--wood-border);
+      word-break: keep-all;
+      line-height: 1.3;
+    }
+
+    .meta-chip.unlocked {
+      background: var(--jade);
+      border-color: var(--ink);
+      color: var(--hanji-light);
+    }
+
+    /* v0.5 Settings Modal & Keyboard Accessibility Legend */
+    .setting-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .setting-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px 10px;
+      border-radius: 3px;
+      background: var(--hanji-light);
+      border: 1.5px solid var(--wood-border);
+    }
+
+    .setting-row.inline {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .setting-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .setting-label {
+      font-family: var(--font-serif);
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .setting-val {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--jade);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .setting-desc {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--wood-border);
+      word-break: keep-all;
+    }
+
+    .setting-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--hanji-shade);
+      border: 1.5px solid var(--ink);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .setting-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 3px;
+      background: var(--seal-red);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+    }
+
+    .setting-range::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      background: var(--seal-red);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+    }
+
+    .setting-toggle {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex: 0 0 auto;
+      cursor: pointer;
+    }
+
+    .setting-toggle input {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--jade);
+      cursor: pointer;
+    }
+
+    .shortcut-box {
+      padding: 8px 10px;
+      border-radius: 3px;
+      background: var(--hanji-light);
+      border: 1.5px solid var(--wood-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .shortcut-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .shortcut-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--desk);
+      color: var(--hanji-light);
+      border: 1.2px solid var(--ink);
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 900;
+      flex: 0 0 auto;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stamp-btn.tutorial-focus { animation: none; }
+      .bail-fill, .spirit-fill, .toast { transition: none; }
+    }
+
+    /* ===== Compact Height (420×540) Safe-Area Rules ===== */
+    @media (max-height: 600px) {
+      .hud-ledger { padding: 3px 8px; gap: 2px; }
+      .day-tag { font-size: 10px; padding: 2px 6px; }
+      .seal-pip { width: 9px; height: 9px; }
+      .wood-btn { height: 22px; font-size: 10px; padding: 0 6px; }
+      .bail-track { height: 7px; }
+      .bail-label, .bail-val { font-size: 9.5px; }
+      .edict-bar { padding: 2px 8px; font-size: 9.5px; }
+      .desk-tools { padding: 3px 8px; }
+      .spirit-label { font-size: 9.5px; }
+      .spirit-track { height: 6px; }
+      .interrogate-btn { padding: 2px 8px; font-size: 10px; }
+      .stamp-dock { grid-template-columns: 40px repeat(3, 1fr); padding: 4px 7px 5px; gap: 5px; }
+      .inkpad { width: 36px; height: 36px; }
+      .inkpad-inner { width: 24px; height: 24px; font-size: 10.5px; }
+      .stamp-btn { min-height: 42px; padding: 3px 2px; }
+      .stamp-glyph { font-size: 13px; margin-top: 2px; }
+      .stamp-label { font-size: 11px; }
+      .stamp-sub { display: none; }
+      .title-doc { margin-top: 10px; padding: 9px 12px; }
+      .game-title { font-size: 25px; }
+      .game-sub { font-size: 11px; }
+      .title-cta { margin-bottom: 10px; }
+      .btn-primary { padding: 10px 14px; font-size: 14.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Hanji Ledger HUD -->
+    <header class="hud-ledger">
+      <div class="hud-row">
+        <div class="hud-left">
+          <div class="day-tag" id="hudDay">D-7 · 1일 0/4</div>
+          <div class="trust-seals" id="hudTrust" aria-label="신뢰 인장"></div>
+        </div>
+        <div class="hud-right">
+          <div class="heat-tag" id="hudHeat">감사 0%</div>
+          <button class="wood-btn" id="btnCodex" title="규칙과 망자 도감">도감</button>
+          <button class="wood-btn" id="btnSettings" title="설정 및 단축키" aria-label="설정">설정</button>
+          <button class="wood-btn" id="btnMute" title="BGM·효과음 음소거">음</button>
+        </div>
+      </div>
+      <div class="bail-strip">
+        <span class="bail-label">귀환 보석금</span>
+        <div class="bail-track">
+          <div class="bail-fill" id="bailFill"></div>
+        </div>
+        <span class="bail-val" id="hudNyang">60 / 1,500냥</span>
+      </div>
+    </header>
+
+    <!-- Daily Edict Ribbon -->
+    <div class="edict-bar" id="edictBar" title="오늘의 브리핑 보기">
+      <span class="edict-tag" id="edictTag">D-7</span>
+      <span class="edict-txt" id="edictTxt">착오 입사 통보 — 업경대로 얼굴·가슴·관인 확인 · 귀환 보석금 1,500냥</span>
+    </div>
+
+    <!-- Unified Counter + Dual-Layer WebP Mirror + Hanji Pass Stage -->
+    <main class="stage-wrap">
+      <canvas id="deskCanvas"></canvas>
+
+      <div class="day-briefing" id="dayBriefing" title="눌러서 닫기">
+        <div class="brief-hdr" id="briefHdr">D-7 · 착오 입사 통보</div>
+        <div class="brief-txt" id="briefTxt"></div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+
+      <div class="bribe-banner" id="bribeBanner">
+        <div class="bribe-copy">
+          <div class="bribe-title" id="bribeTitle">노잣돈 봉투 제시</div>
+          <div class="bribe-pitch" id="bribePitch"></div>
+        </div>
+        <div class="bribe-btns">
+          <button class="b-btn accept" id="btnBribeAccept">수락</button>
+          <button class="b-btn refuse" id="btnBribeRefuse">거절</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- v0.3 Compact Desk Tool Bar: Upgyeongdae Spirit Bar + Interrogate Button -->
+    <div class="desk-tools">
+      <div class="spirit-wrap">
+        <span class="spirit-label" id="spiritLabel">업경대 영력</span>
+        <div class="spirit-track">
+          <div class="spirit-fill" id="spiritFill"></div>
+        </div>
+      </div>
+      <button class="interrogate-btn" id="btnInterrogate">추궁하기</button>
+    </div>
+
+    <!-- Bottom Physical Wooden Stamp Rack & Vermilion Inkpad -->
+    <footer class="stamp-dock">
+      <div class="inkpad" id="inkpad" aria-hidden="true">
+        <div class="inkpad-inner">印</div>
+      </div>
+      <button class="stamp-btn hell" id="btnHell">
+        <span class="stamp-glyph">獄</span>
+        <span class="stamp-label">지옥행</span>
+        <span class="stamp-sub">악귀·위조</span>
+      </button>
+      <button class="stamp-btn reincarnate" id="btnReinc">
+        <span class="stamp-glyph">生</span>
+        <span class="stamp-label">환생</span>
+        <span class="stamp-sub">정상 망자</span>
+      </button>
+      <button class="stamp-btn living" id="btnLiving">
+        <span class="stamp-glyph">還</span>
+        <span class="stamp-label">이승송환</span>
+        <span class="stamp-sub">산 사람</span>
+      </button>
+    </footer>
+
+    <!-- Title Overlay -->
+    <section class="overlay title-screen open" id="ovTitle">
+      <img class="title-keyart" src="./assets/title_keyart.webp" alt="저승창구 49번 책상" />
+      <div class="title-scrim"></div>
+
+      <div class="title-doc">
+        <div class="title-kicker">이승 귀환 채무 고지서 · 제49번 창구 임명장</div>
+        <h1 class="game-title">저승창구 <span>49번</span></h1>
+        <div class="title-rule-line"></div>
+        <p class="game-sub">명부 착오로 끌려온 신입 차사.<br/>7일 안에 <b>귀환 보석금 1,500냥</b>을 모아 이승으로 돌아가라.</p>
+      </div>
+
+      <div class="title-cta">
+        <button class="btn-primary" id="btnStartNew">출근 도장 찍기 (D-7)</button>
+        <button class="btn-secondary" id="btnContinue" style="display:none;">이전 근무 이어하기</button>
+      </div>
+    </section>
+
+    <!-- Day Summary & Upgrades Clipboard -->
+    <section class="overlay" id="ovSummary">
+      <div class="clipboard">
+        <div class="panel-hdr">
+          <h2 class="panel-title" id="sumTitle">1일차 마감 정산</h2>
+          <span class="day-tag" id="sumDaysLeft">D-6</span>
+        </div>
+        <div class="sum-bail">
+          <div class="sum-bail-top">
+            <span>이승 귀환 보석금</span>
+            <span id="sumBailText">0 / 1,500냥</span>
+          </div>
+          <div class="bail-track">
+            <div class="bail-fill" id="sumBailFill"></div>
+          </div>
+          <div class="sum-bail-note">장비를 사면 오판은 줄지만 보석금 납부액이 깎입니다.</div>
+        </div>
+        <div class="sum-grid" id="sumGrid"></div>
+        <div class="audit-box ok" id="sumAudit" style="display:none;"></div>
+        <div>
+          <div style="font-family:var(--font-serif);font-size:12.5px;font-weight:900;color:var(--ink);margin-bottom:5px;">창구 장비 강화</div>
+          <div class="up-list" id="upList"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btnOpenMidReport" style="flex:0.85;">시말서 보기</button>
+          <button class="btn-primary" id="btnNextDay" style="flex:1.15;font-size:14.5px;padding:10px;">다음 날 출근</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ending & Viral Report Card Clipboard -->
+    <section class="overlay" id="ovEnding">
+      <div class="clipboard">
+        <div class="panel-hdr">
+          <h2 class="panel-title" id="endTitle">귀환 정산서</h2>
+          <button class="wood-btn" id="btnCloseReport" style="display:none;" title="닫기">닫기</button>
+        </div>
+        <div class="epilogue-cuts" id="endingEpilogue" style="display:none;"></div>
+        <img class="report-img" id="reportPreview" alt="염라국 귀환 정산서" />
+        <div class="btn-row">
+          <button class="btn-primary" id="btnDownloadReport" style="font-size:14px;padding:10px;">시말서 PNG 저장</button>
+          <button class="btn-secondary" id="btnEndless" style="display:none;">무한 야근</button>
+        </div>
+        <button class="btn-secondary" id="btnRestart">1일차부터 다시 출근</button>
+      </div>
+    </section>
+
+    <!-- Day 5 Yama Inspector Surprise Visit Modal -->
+    <section class="overlay" id="ovInspector">
+      <div class="clipboard">
+        <div class="panel-hdr">
+          <h2 class="panel-title" id="insTitle">염라 감사관 불시 방문</h2>
+          <span class="day-tag">5일차 돌발</span>
+        </div>
+        <div class="ins-hero">
+          <img class="ins-portrait" src="./assets/char_officer_surface.webp" alt="염라 감사관" />
+          <div class="ins-speech" id="insSpeech"></div>
+        </div>
+        <div class="ins-choices" id="insChoices"></div>
+      </div>
+    </section>
+
+    <!-- Codex & Rules Clipboard -->
+    <section class="overlay" id="ovCodex">
+      <div class="clipboard">
+        <div class="panel-hdr">
+          <h2 class="panel-title">심판 규칙 · 망자 도감</h2>
+          <button class="wood-btn" id="btnCloseCodex" title="닫기">닫기</button>
+        </div>
+        <div class="meta-box" id="codexMeta"></div>
+        <div style="font-size:11px;line-height:1.5;color:var(--ink);background:var(--hanji-light);border:1.5px solid var(--wood-border);border-radius:3px;padding:8px 9px;">
+          <b style="color:var(--seal-red);font-family:var(--font-serif);">업경대 & 심문 규칙:</b><br/>
+          · <b style="color:var(--seal-red);">얼굴</b> 스캔 → 위장 악귀(뿔·붉은 눈·송곳니)<br/>
+          · <b style="color:var(--jade);">가슴</b> 스캔 → 산 사람(심장 박동 ECG)<br/>
+          · <b style="color:var(--seal-red);">관인</b> 스캔 → 위조 관인(균열·변조 날짜)<br/>
+          · <b>추궁하기</b> & <b>서류↔얼굴 나이</b> 불일치 체크!<br/>
+          ※ 증거 확인 정답 <b>감식 ×1.25</b> · 이중위조 적발 보너스!
+        </div>
+        <div class="codex-list" id="codexList"></div>
+      </div>
+    </section>
+
+    <!-- v0.5 Settings & Accessibility Clipboard -->
+    <section class="overlay" id="ovSettings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="clipboard">
+        <div class="panel-hdr">
+          <h2 class="panel-title" id="settingsTitle">창구 설정 · 조작 안내</h2>
+          <button class="wood-btn" id="btnCloseSettings" title="닫기">닫기</button>
+        </div>
+        <div class="setting-list">
+          <div class="setting-row">
+            <div class="setting-top">
+              <label class="setting-label" for="rngBgm">배경음(BGM) 음량</label>
+              <span class="setting-val" id="valBgm">75%</span>
+            </div>
+            <input class="setting-range" id="rngBgm" type="range" min="0" max="100" step="1" value="75" />
+          </div>
+          <div class="setting-row">
+            <div class="setting-top">
+              <label class="setting-label" for="rngSfx">효과음(SFX) 음량</label>
+              <span class="setting-val" id="valSfx">85%</span>
+            </div>
+            <input class="setting-range" id="rngSfx" type="range" min="0" max="100" step="1" value="85" />
+          </div>
+          <div class="setting-row inline">
+            <div>
+              <div class="setting-label">진동 피드백</div>
+              <div class="setting-desc">도장 타격·이상 감지·오판 시 짧은 진동 (모바일 지원 기기)</div>
+            </div>
+            <label class="setting-toggle" aria-label="진동 피드백">
+              <input type="checkbox" id="chkHaptics" checked />
+            </label>
+          </div>
+          <div class="setting-row inline">
+            <div>
+              <div class="setting-label">화면 흔들림 줄이기</div>
+              <div class="setting-desc">도장 충격·오판 컷인·심문 떨림 연출을 완화합니다</div>
+            </div>
+            <label class="setting-toggle" aria-label="화면 흔들림 줄이기">
+              <input type="checkbox" id="chkReduceShake" />
+            </label>
+          </div>
+        </div>
+        <div class="shortcut-box">
+          <div class="setting-label">키보드 단축키</div>
+          <div class="shortcut-grid">
+            <div class="shortcut-item"><kbd>1</kbd><span>지옥행 도장</span></div>
+            <div class="shortcut-item"><kbd>2</kbd><span>환생 도장</span></div>
+            <div class="shortcut-item"><kbd>3</kbd><span>이승송환 도장</span></div>
+            <div class="shortcut-item"><kbd>Q</kbd><span>추궁하기</span></div>
+            <div class="shortcut-item"><kbd>R</kbd><span>업경대 리셋</span></div>
+            <div class="shortcut-item"><kbd>Esc</kbd><span>모달 닫기</span></div>
+          </div>
+        </div>
+        <div class="setting-desc" style="text-align:center;">
+          모든 진행·도감·설정은 이 기기(localStorage)에만 저장되며 외부 서버로 전송되지 않습니다.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

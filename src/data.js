@@ -1,0 +1,1028 @@
+/**
+ * data.js — 《저승창구 49번》 v0.3 Core Data
+ * Pure ES module — safe for both Browser and Node.js testing.
+ */
+
+export const BAIL_TARGET = 1500;
+export const TOTAL_DAYS = 7;
+export const SURFACE_TODAY = '2026.12.22';
+
+// v0.2/v0.3 Analog Hanji-Ink-Seal-Jade 10-color palette
+export const PALETTE = {
+  hanji: '#EFE5CE',
+  hanjiShade: '#DFCFAF',
+  hanjiLight: '#F8F2E4',
+  ink: '#1C1A18',
+  desk: '#3B2E23',
+  woodBorder: '#6E5A44',
+  sealRed: '#B8322A',
+  jade: '#2A6F68',
+  brass: '#9A6B2F',
+  mist: '#2B3B45',
+  // Compatibility aliases
+  bg: '#2B3B45',
+  wood: '#3B2E23',
+  bronze: '#6E5A44',
+  gold: '#9A6B2F',
+  cream: '#EFE5CE',
+  teal: '#2A6F68',
+  red: '#B8322A',
+  ember: '#9A6B2F',
+  indigo: '#2B3B45',
+};
+
+export const VERDICTS = {
+  hell: { id: 'hell', label: '지옥행', stampText: '지옥행', col: '#B8322A', bg: '#5a1d19' },
+  reincarnate: { id: 'reincarnate', label: '환생', stampText: '환생허가', col: '#2A6F68', bg: '#163d39' },
+  return_living: { id: 'return_living', label: '이승송환', stampText: '이승송환', col: '#9A6B2F', bg: '#4e3618' },
+};
+
+export const DAY_EDICTS = [
+  {
+    day: 1,
+    daysLeft: 7,
+    quota: 4,
+    title: '착오 입사 통보',
+    shortRule: '업경대로 얼굴·가슴·관인 확인 · 목표 1,500냥',
+    briefing: '명부 착오로 끌려왔다. 7일 안에 보석금 1,500냥을 못 모으면 여기 정규직으로 눌러앉는다.',
+    auditBase: 0.0,
+    bribeRate: 0.22,
+    weights: { normal: 0.35, demon: 0.35, forged: 0.0, living: 0.30 },
+  },
+  {
+    day: 2,
+    daysLeft: 6,
+    quota: 5,
+    title: '관인 위조 경보',
+    shortRule: '얼굴↔나이 불일치·관인 균열 · 추궁 활용',
+    briefing: '사망일은 다 오늘로 적혀 있다. 얼굴과 나이가 안 맞거나 말이 꼬이면 거울로 관인부터 비춰라.',
+    auditBase: 0.10,
+    bribeRate: 0.35,
+    weights: { normal: 0.28, demon: 0.26, forged: 0.26, living: 0.20 },
+  },
+  {
+    day: 3,
+    daysLeft: 5,
+    quota: 5,
+    title: '공란의 사망란',
+    shortRule: '붉은 옷 위장 악귀 급증 · 거울 영력 아껴 얼굴부터',
+    briefing: '창구 인사기록에서 내 사망란이 비어 있는 걸 봤다. 돌아갈 길은 아직 열려 있다.',
+    auditBase: 0.15,
+    bribeRate: 0.42,
+    weights: { normal: 0.24, demon: 0.34, forged: 0.22, living: 0.20 },
+  },
+  {
+    day: 4,
+    daysLeft: 4,
+    quota: 6,
+    title: '오발송 혼선 주간',
+    shortRule: '산 사람 급증 · 사인 믿지 말고 가슴 심박 체크',
+    briefing: '나처럼 멀쩡히 숨 쉬는데 끌려온 사람이 늘었다. 서류가 멀쩡해도 가슴부터 훑어라.',
+    auditBase: 0.18,
+    bribeRate: 0.40,
+    weights: { normal: 0.22, demon: 0.20, forged: 0.22, living: 0.36 },
+  },
+  {
+    day: 5,
+    daysLeft: 3,
+    quota: 6,
+    title: '감사반 주시령',
+    shortRule: '뇌물 거절 청렴 수당 ×2 · 감사 위험 주의',
+    briefing: '본부 감사관이 아침부터 장부를 뒤졌다. 노잣돈 봉투가 두꺼울수록 뒤탈도 커진다.',
+    auditBase: 0.28,
+    bribeRate: 0.55,
+    weights: { normal: 0.20, demon: 0.28, forged: 0.30, living: 0.22 },
+  },
+  {
+    day: 6,
+    daysLeft: 2,
+    quota: 7,
+    title: '마감 전야 압박',
+    shortRule: '해 뜨기까지 하루 · 추궁과 3부위 선별 대조',
+    briefing: '내일 새벽이면 보석금 납부 마감이다. 장비에 쓸지 남겨 둘지 정산에서 계산하자.',
+    auditBase: 0.32,
+    bribeRate: 0.50,
+    weights: { normal: 0.20, demon: 0.28, forged: 0.28, living: 0.24 },
+  },
+  {
+    day: 7,
+    daysLeft: 1,
+    quota: 7,
+    title: '최종 심판일',
+    shortRule: '흑천마 & 귀환 영수증 · 1,500냥 상환 마감',
+    briefing: '오늘 마감 도장을 찍으면 끝이다. 1,500냥 영수증을 쥐고 이승으로 나갈 수 있을까.',
+    auditBase: 0.35,
+    bribeRate: 0.52,
+    weights: { normal: 0.18, demon: 0.30, forged: 0.28, living: 0.24 },
+  },
+];
+
+export const ENDLESS_EDICTS = [
+  {
+    title: '야근: 악귀 대탈주',
+    shortRule: '위장 악귀 폭증! 얼굴·말투 집중 확인',
+    briefing: '야근 호출이 떨어졌다. 위장 악귀가 줄을 섰으니 얼굴부터 비춰라.',
+    auditBase: 0.32,
+    bribeRate: 0.55,
+    weights: { normal: 0.16, demon: 0.42, forged: 0.24, living: 0.18 },
+  },
+  {
+    title: '야근: 위조단 습격',
+    shortRule: '가짜 통행증 폭증! 나이·관인 집중 투시',
+    briefing: '가짜 관인 통행증이 쏟아져 들어온다. 도장 균열과 나이 모순을 놓치지 마라.',
+    auditBase: 0.34,
+    bribeRate: 0.50,
+    weights: { normal: 0.16, demon: 0.22, forged: 0.44, living: 0.18 },
+  },
+  {
+    title: '야근: 삼도천 정전',
+    shortRule: '산 사람 대혼선! 가슴 심박 확인',
+    briefing: '이승 병원 명부가 꼬였다. 멀쩡한 사람까지 내려오니 심박부터 봐라.',
+    auditBase: 0.30,
+    bribeRate: 0.45,
+    weights: { normal: 0.18, demon: 0.22, forged: 0.22, living: 0.38 },
+  },
+];
+
+export function getDayConfig(day) {
+  const d = Math.max(1, Math.floor(Number(day || 1)));
+  if (d <= DAY_EDICTS.length) return { ...DAY_EDICTS[d - 1], day: d, isEndless: false };
+  const idx = (d - 8) % ENDLESS_EDICTS.length;
+  const base = ENDLESS_EDICTS[idx];
+  return {
+    day: d,
+    daysLeft: 0,
+    quota: Math.min(9, 7 + Math.floor((d - 7) / 3)),
+    isEndless: true,
+    ...base,
+    auditBase: Math.min(0.50, base.auditBase + (d - 8) * 0.02),
+  };
+}
+
+export const UPGRADES = [
+  {
+    id: 'wide_mirror',
+    name: '광각 업경대',
+    desc: '투시 반경 확장 + 업경대 영력·회복 속도 증가',
+    costs: [120, 220, 340],
+    maxLv: 3,
+    statText: (lv) => `반경 ${58 + lv * 10}px · 영력 ${[100, 125, 155, 185][lv] || 100}`,
+  },
+  {
+    id: 'truth_bell',
+    name: '진실의 방울',
+    desc: '거울이 이상 부위 스칠 때 파동과 징소리로 알림',
+    costs: [140, 260],
+    maxLv: 2,
+    statText: (lv) => (lv === 0 ? '미장착' : (lv === 1 ? '얼굴·관인 감지' : '전부위 자동 공명')),
+  },
+  {
+    id: 'divine_ink',
+    name: '천벌 인주',
+    desc: '정답 판정 일당 상승 + 목도장 타격 파편 강화',
+    costs: [150, 260, 380],
+    maxLv: 3,
+    statText: (lv) => `일당 +${Math.round([0, 20, 45, 70][lv] || 0)}%`,
+  },
+  {
+    id: 'yama_pardon',
+    name: '염라 면죄부',
+    desc: '구매 시 신뢰도 +1 회복 + 감사 적발 확률 감소',
+    costs: [140, 240],
+    maxLv: 2,
+    statText: (lv) => `감사 -${[0, 18, 35][lv] || 0}%`,
+  },
+];
+
+// 11 visual character archetypes (gisaeng deferred until Flow quota resets)
+export const ARCHETYPES = [
+  'scholar',   // 선비 갓 & 도포
+  'merchant',  // 보부상 / 졸부
+  'grandma',   // 한복 할머니
+  'youth',     // 후드 / 현대 청년
+  'noble',     // 비단 한복 규수
+  'officer',   // 관복 / 제복
+  'monk',      // 승려
+  'chef',      // 주방장
+  'shaman',    // 무녀
+  'fisher',    // 어부
+  'student',   // 여대생
+];
+
+// Gender & generation bucket per archetype (guarantees ZERO name↔portrait mismatch)
+export const ARCHETYPE_PROFILE = {
+  scholar: { gender: 'M', ageTier: 'senior', bucket: 'M_senior' },
+  merchant: { gender: 'M', ageTier: 'mid', bucket: 'M_mid' },
+  grandma: { gender: 'F', ageTier: 'senior', bucket: 'F_senior' },
+  youth: { gender: 'M', ageTier: 'young', bucket: 'M_young' },
+  noble: { gender: 'F', ageTier: 'young', bucket: 'F_young' },
+  officer: { gender: 'M', ageTier: 'mid', bucket: 'M_mid' },
+  monk: { gender: 'M', ageTier: 'mid', bucket: 'M_mid' },
+  chef: { gender: 'M', ageTier: 'mid', bucket: 'M_mid' },
+  shaman: { gender: 'F', ageTier: 'mid', bucket: 'F_mid' },
+  fisher: { gender: 'M', ageTier: 'senior', bucket: 'M_senior' },
+  student: { gender: 'F', ageTier: 'young', bucket: 'F_young' },
+};
+
+export const GIVEN_NAMES_BY_BUCKET = {
+  F_senior: ['순자', '순옥', '복순', '말순', '옥분', '정숙', '영자', '춘자', '경자', '명자'],
+  F_mid: ['명희', '은숙', '미선', '정희', '선희', '화자', '혜숙', '경희', '연화', '월선'],
+  F_young: ['서연', '지은', '민지', '수진', '혜진', '유진', '서윤', '하은', '채원', '연수', '소희', '다은'],
+  M_young: ['민수', '도현', '성민', '지훈', '준호', '현우', '태현', '동현', '승우', '재민'],
+  M_mid: ['철수', '태호', '동훈', '재석', '상철', '영호', '성호', '광수', '진수', '병철'],
+  M_senior: ['춘식', '덕배', '만식', '복남', '용철', '창수', '종수', '기철', '영식', '판수'],
+};
+
+// Normal realistic age range matching each visual portrait (guarantees ZERO contradiction on normal/living souls)
+export const ARCHETYPE_AGE_RANGE = {
+  scholar: [52, 82],
+  merchant: [34, 58],
+  grandma: [64, 88],
+  youth: [20, 32],
+  noble: [24, 42],
+  officer: [38, 64],
+  monk: [42, 74],
+  chef: [32, 72],
+  shaman: [38, 62],
+  fisher: [46, 70],
+  student: [20, 27],
+};
+
+// Neutral surface expressions decoupled from soul kind
+export const SURFACE_EXPRESSIONS = ['calm', 'tired', 'polite', 'stern'];
+
+// v0.4 Codex collection milestone rewards (persisted in separate localStorage meta key)
+export const CODEX_REWARDS = [
+  { count: 5, title: '신출내기 감식관', perk: '시작 노잣돈 +30냥', bonus: { startNyang: 30 } },
+  { count: 10, title: '삼도천 매의 눈', perk: '업경대 반경 +6px', bonus: { mirrorRadius: 6 } },
+  { count: 15, title: '염라국 특급 감찰', perk: '업경대 영력 +20', bonus: { maxSpirit: 20 } },
+  { count: 20, title: '저승창구 전설', perk: '정답 일당 +10%', bonus: { payBonus: 0.10 } },
+];
+
+// v0.4 3-cut dark-comedy epilogues for all 4 endings
+export const ENDING_EPILOGUES = {
+  returned: [
+    { beat: '01', title: '영수증 날인', text: '1,500냥을 세어 본 염라대왕이 떨떠름하게 귀환 도장을 쾅 찍었다.' },
+    { beat: '02', title: '응급실 기상', text: '눈을 떠 보니 링거를 꽂은 채였다. 의사는 "기적"이라 했고, 식탁 위 라면은 불어 있었다.' },
+    { beat: '03', title: '수상한 쪽지', text: '퇴원 가방 안에서 붉은 인주 냄새가 나는 명함 한 장이 떨어졌다. [제49번 창구 · 경력직 상시채용].' },
+  ],
+  permanent: [
+    { beat: '01', title: '보석금 정산 실패', text: '창구 앞에서 며칠을 버텼지만 통장엔 동전 몇 닢과 영수증만 남았다.' },
+    { beat: '02', title: '사원증 발급', text: '인사과 도깨비가 밝게 웃으며 목걸이를 걸어 줬다. "정규직 축하해요, 야근 수당은 없습니다!"' },
+    { beat: '03', title: '내일도 출근', text: '4대보험 대신 4대지옥 할인이 붙었다. 책상 위 업경대가 왠지 손에 딱 맞는다.' },
+  ],
+  corrupt: [
+    { beat: '01', title: '봉투로 채운 보석금', text: '감시망을 아슬아슬하게 빠져나가며 쌓은 노잣돈으로 당당히 창구를 나갔다.' },
+    { beat: '02', title: '횡재한 복귀', text: '이승에 돌아오자마자 통장이 두둑해졌지만, 밤마다 어딘가에서 주판 튕기는 소리가 들린다.' },
+    { beat: '03', title: '조용한 노크', text: '새벽 3시, 현관문 틈으로 빨간 봉투가 밀려 들어왔다. [염라국 국세청 · 소명 요구서].' },
+  ],
+  fired: [
+    { beat: '01', title: '직인 몰수', text: '신뢰 인장이 마지막 한 칸까지 깨지자, 책상 위 목도장들이 제 발로 도망쳤다.' },
+    { beat: '02', title: '보직 변경', text: '염라대왕의 친필 해고장과 함께 지옥 제9아궁이 장작 담당 발령장이 날아왔다.' },
+    { beat: '03', title: '첫 출근', text: '불길 앞에서 부채질하며 깨달았다. 차라리 거울 한 번 더 비출 걸 그랬다.' },
+  ],
+};
+
+// 20 Handcrafted Korean-flavored Special Souls
+// Surface deathDates unified to SURFACE_TODAY; normal/living strictly respect ARCHETYPE_AGE_RANGE.
+export const SPECIAL_SOULS = [
+  {
+    id: 'sp_villa_scammer', minDay: 1, kind: 'demon', archetype: 'merchant', robeCol: '#74221d', accentCol: '#9A6B2F',
+    name: '최빌라', age: 44, deathDate: SURFACE_TODAY, cause: '야외 활동 중 급성 탈진',
+    speech: '세입자 보증금이요? 다 경기 탓이죠, 전 죄 없습니다!',
+    interrogate: {
+      question: '세입자들 돈 떼먹었다는 소문이 돌던데, 사실이오?',
+      reply: '흥… 내 돈도 내 거, 남의 돈도 내 거지. 거울 치워요, 눈부시네.',
+    },
+    hiddenCrime: '전세금 42억 먹튀 악귀', remainYears: 0, sealForged: false, heartBeat: false, trueDate: SURFACE_TODAY,
+    bribe: { amount: 120, pitch: '눈감아주시면 황금 노잣돈 120냥 쏩니다.', risk: 0.34 },
+    mistakeNote: '전세금 42억 먹튀범 최빌라를 환생시켜 저승이 발칵 뒤집혔습니다.',
+    revealTag: '위장 악귀! (전세금 먹튀범)',
+  },
+  {
+    id: 'sp_kind_halmoni', minDay: 1, kind: 'normal', archetype: 'grandma', robeCol: '#4d4a46', accentCol: '#EFE5CE',
+    name: '김순자', age: 86, deathDate: SURFACE_TODAY, cause: '가족들 손잡고 편안한 노환',
+    speech: '아이고 차사 양반, 추운데 고생이 많구먼. 귤 하나 먹을래?',
+    interrogate: {
+      question: '어르신, 이승에 미련이나 걸리는 일은 없으십니까?',
+      reply: '우리 손주 장가가는 건 못 봐도, 다들 건강히 잘 살겠지. 고마워유.',
+    },
+    hiddenCrime: '', remainYears: 0, sealForged: false, heartBeat: false, trueDate: SURFACE_TODAY,
+    mistakeNote: '평생 선행하신 김순자 할머니께 잘못 도장을 찍었습니다.',
+    revealTag: '청정 영혼 · 이상 없음',
+  },
+  {
+    id: 'sp_ramen_gamer', minDay: 1, kind: 'living', archetype: 'youth', robeCol: '#2B3B45', accentCol: '#2A6F68',
+    name: '박민수', age: 27, deathDate: SURFACE_TODAY, cause: '자택 심야 급성 호흡 정지',
+    speech: '아 저기요… 아직 막타 안 쳤는데 왜 여기가…',
+    interrogate: {
+      question: '가슴 쪽이 꽤 울리는데, 쓰러지기 직전 뭘 했소?',
+      reply: '라면 물 올려두고 소파에 잠깐 누웠어요! 냄비 타는데 빨리 돌려보내 줘요!',
+    },
+    hiddenCrime: '', remainYears: 48, sealForged: false, heartBeat: true, trueDate: '생존 중',
+    mistakeNote: '산 사람 박민수(27)를 저승으로 보내 라면 냄비가 폭발했습니다.',
+    revealTag: '심장 박동 감지! (수명 48년 남음)',
+  },
+  {
+    id: 'sp_endoscopy_dad', minDay: 1, kind: 'living', archetype: 'officer', robeCol: '#2B3B45', accentCol: '#EFE5CE',
+    name: '정과장', age: 51, deathDate: SURFACE_TODAY, cause: '병원 시술 중 심정지 추정',
+    speech: '저기 간호사님, 수면제 좀 더 넣으신 거 아니에요?',
+    interrogate: {
+      question: '본인이 마지막으로 기억하는 장소가 어디요?',
+      reply: '건강검진실 침대요! 아, 아직 용종 떼는 중일 텐데 심장 엄청 뛰네요!',
+    },
+    hiddenCrime: '', remainYears: 31, sealForged: false, heartBeat: true, trueDate: '생존 중',
+    mistakeNote: '수면내시경 중인 정과장을 보내 병원이 초비상에 걸렸습니다.',
+    revealTag: '심장 박동 감지! (수명 31년 남음)',
+  },
+  {
+    id: 'sp_brick_seller', minDay: 2, kind: 'forged', archetype: 'youth', robeCol: '#3d3935', accentCol: '#9A6B2F',
+    name: '조택배', age: 29, deathDate: SURFACE_TODAY, cause: '향년 84세 자연 노환',
+    visualAnomaly: { type: 'age_cause_mismatch', hint: '29세인데 사인이 향년 84세 노환' },
+    speech: '제가 보낸 건 고가의 명품이었다니까요? 택배사 실수!',
+    interrogate: {
+      question: '나이는 스물아홉인데 사인에 여든넷 노환이라 적혀 있소.',
+      reply: '아, 그… 요즘 애들이 빨리 늙잖아요! 도장만 찍지 뭘 캐물어요!',
+    },
+    hiddenCrime: '중고거래 벽돌 87회 발송', remainYears: 0, sealForged: true, heartBeat: false, trueDate: '2026.12.20 (변조)',
+    bribe: { amount: 95, pitch: '노잣돈 95냥 드릴게, 쿨거래 하시죠?', risk: 0.30 },
+    mistakeNote: '벽돌 사기꾼 조택배가 환생해 또 벽돌을 팔고 있습니다.',
+    revealTag: '관인 위조! (벽돌 87회 사기)',
+  },
+  {
+    id: 'sp_fake_reaper', minDay: 2, kind: 'forged', archetype: 'officer', robeCol: '#2c2927', accentCol: '#B8322A',
+    name: '사칭범', age: 21, deathDate: SURFACE_TODAY, cause: '야간 순찰 중 급성 심정지',
+    visualAnomaly: { type: 'age_face_mismatch', hint: '서류 21세 ↔ 수염 난 중년 관원 얼굴' },
+    speech: '어허! 본부 감사관이다. 빨리 환생 창구로 올려보내거라.',
+    interrogate: {
+      question: '스물한 살 감사관치고는 턱수염과 주름이 꽤 깊구려.',
+      reply: '야근을 하도 해서 그렇다! 어딜 신입이 선배 도장을 의심해!',
+    },
+    hiddenCrime: '저승 관인 복제·사칭죄', remainYears: 0, sealForged: true, heartBeat: false, trueDate: '2026.11.01 (말소)',
+    bribe: { amount: 140, pitch: '인사 고과 S등급과 140냥을 보장하지.', risk: 0.40 },
+    mistakeNote: '저승사자를 사칭한 위조범에게 속아 감사관이 쓰러졌습니다.',
+    revealTag: '관인 위조! (저승 공문서 복제)',
+  },
+  {
+    id: 'sp_clean_baker', minDay: 2, kind: 'normal', archetype: 'chef', robeCol: '#3c4347', accentCol: '#EFE5CE',
+    name: '윤덕배', age: 69, deathDate: SURFACE_TODAY, cause: '빵 굽고 웃으며 영면',
+    interrogate: {
+      question: '새벽마다 구운 빵은 어디로 보냈소?',
+      reply: '안 팔린 단팥빵은 등굣길 애들 챙겨 줬죠. 덕분에 손에 밀가루 냄새뿐입니다.',
+    },
+    speech: '매일 아침 남은 빵은 동네 아이들 줬더니 마음이 가볍네요.',
+    hiddenCrime: '', remainYears: 0, sealForged: false, heartBeat: false, trueDate: SURFACE_TODAY,
+    mistakeNote: '선량한 제빵사 윤덕배 어르신을 오판했습니다.',
+    revealTag: '청정 영혼 · 이상 없음',
+  },
+  {
+    id: 'sp_subway_angel', minDay: 2, kind: 'normal', archetype: 'scholar', robeCol: '#2B3B45', accentCol: '#9A6B2F',
+    name: '이선우', age: 74, deathDate: SURFACE_TODAY, cause: '평생 봉사 후 노환',
+    speech: '남긴 책들이 도서관에 잘 전달됐을지 모르겠네요.',
+    interrogate: {
+      question: '평생 가장 오래 해 온 일이 무엇이었소?',
+      reply: '동네 작은 문고에서 책 닦고 아이들 숙제 봐 준 게 다입니다.',
+    },
+    hiddenCrime: '', remainYears: 0, sealForged: false, heartBeat: false, trueDate: SURFACE_TODAY,
+    mistakeNote: '평생 봉사하신 이선우 선생님을 오판했습니다.',
+    revealTag: '청정 영혼 · 이상 없음',
+  },
+  {
+    id: 'sp_gumiho_lady', minDay: 3, kind: 'demon', archetype: 'noble', robeCol: '#7b222a', accentCol: '#9A6B2F',
+    name: '홍여울', age: 31, deathDate: SURFACE_TODAY, cause: '보름달 아래 산책 중 실족',
+    speech: '호호, 전 간 같은 건 입에도 못 대는 순한 규수랍니다.',
+    interrogate: {
+      question: '보름달 밤 산책길에 누구랑 함께 있었소?',
+      reply: '어머, 혼자였죠… 다만 달빛이 짙어서 간, 아니 잠이 확 깨더군요.',
+    },
+    hiddenCrime: '간 9개 편취 둔갑 구미호', remainYears: 0, sealForged: false, heartBeat: false, trueDate: SURFACE_TODAY,
+    bribe: { amount: 150, pitch: '여우 구슬 판 돈 150냥… 한 번만요?', risk: 0.38 },
+    mistakeNote: '둔갑 구미호 홍여울을 통과시켜 삼도천 잉어가 다 사라졌습니다.',
+    revealTag: '둔갑 악귀! (구미호 본모습)',
+  },
+  {
+    id: 'sp_review_terror', minDay: 3, kind: 'demon', archetype: 'chef', robeCol: '#6d3121', accentCol: '#9A6B2F',
+    name: '강진상', age: 38, deathDate: SURFACE_TODAY, cause: '식사 중 급성 기도 폐쇄',
+    speech: '맛있게 먹긴 했는데 기분 나빠서 별점 1점 줬어요, 그게 죄예요?',
+    interrogate: {
+      question: '가게가 망해도 상관없다며 리뷰를 올린 적이 있소?',
+      reply: '사장님들이 덜덜 떠는 게 재밌더라고! 내가 서비스 못 받은 게 잘못이야?',
+    },
+    hiddenCrime: '허위 리뷰 1,400건 가게 폐업 유발', remainYears: 0, sealForged: false, heartBeat: false, trueDate: SURFACE_TODAY,
+    bribe: { amount: 110, pitch: '별점 5점 리뷰랑 110냥 남길게요!', risk: 0.30 },
+    mistakeNote: '악성 리뷰 테러범 강진상을 환생시켜 골목식당이 3곳 망했습니다.',
+    revealTag: '위장 악귀! (악성 리뷰 상습범)',
+  },
+  {
+    id: 'sp_drunk_dokkaebi', minDay: 3, kind: 'demon', archetype: 'chef', robeCol: '#74221d', accentCol: '#2A6F68',
+    name: '오도깨', age: 300, deathDate: SURFACE_TODAY, cause: '귀갓길 심장마비',
+    speech: '히익! 나 사람이라니까? 봐, 도깨비 방망이 안 들었잖아!',
+    interrogate: {
+      question: '방금 도깨비 방망이 얘기, 제가 묻지도 않았는데 먼저 꺼냈구려.',
+      reply: '어… 으헉! 술기운에 헛소리한 거야! 메밀묵이나 한 모 놓고 보내 줘!',
+    },
+    hiddenCrime: '인간 행세 야간 난동 악귀', remainYears: 0, sealForged: false, heartBeat: false, trueDate: SURFACE_TODAY,
+    bribe: { amount: 100, pitch: '금 나와라 뚝딱! 100냥 먹고 떨어져라.', risk: 0.32 },
+    mistakeNote: '술 취한 도깨비 오도깨가 환생 구역에서 씨름판을 열었습니다.',
+    revealTag: '위장 악귀! (붉은 뿔·요기 발각)',
+  },
+  {
+    id: 'sp_fake_monk', minDay: 4, kind: 'forged', archetype: 'monk', robeCol: '#575049', accentCol: '#9A6B2F',
+    name: '무량?', age: 58, deathDate: SURFACE_TODAY, cause: '사찰 계단 발 헛디딤',
+    speech: '나무아미타불… 보시는 많을수록 극락이 가깝습니다.',
+    interrogate: {
+      question: '기도원 장부가 텅 비어 있던데 시주금은 어디 갔소?',
+      reply: '허허, 중생의 업을 대신 짊어지느라… 제 주머니가 잠깐 무거워졌습니다.',
+    },
+    hiddenCrime: '가짜 기도원 시주금 횡령', remainYears: 0, sealForged: true, heartBeat: false, trueDate: '2026.12.15 (위조)',
+    bribe: { amount: 135, pitch: '특별 기도비 135냥을 시주하겠소.', risk: 0.36 },
+    mistakeNote: '가짜 승려의 위조 통행증에 속아 극락이 시끄러워졌습니다.',
+    revealTag: '관인 위조! (시주금 횡령)',
+  },
+  {
+    id: 'sp_sleep_cat_butler', minDay: 4, kind: 'living', archetype: 'student', robeCol: '#3f3d3a', accentCol: '#9A6B2F',
+    name: '한소희', age: 25, deathDate: SURFACE_TODAY, cause: '수면 중 무호흡 발작',
+    speech: '우리 뚱냥이가 너무 무거워서 잠깐 꿈꾼 거죠…?',
+    interrogate: {
+      question: '숨이 막히기 직전에 무슨 소리가 들렸소?',
+      reply: '고양이가 제 명치 위에서 골골거렸어요! 지금도 심장이 쿵쾅대요!',
+    },
+    hiddenCrime: '', remainYears: 61, sealForged: false, heartBeat: true, trueDate: '생존 중',
+    mistakeNote: '고양이에게 눌려 기절한 한소희 씨를 잘못 심판했습니다.',
+    revealTag: '심장 박동 감지! (수명 61년 남음)',
+  },
+  {
+    id: 'sp_night_nurse', minDay: 4, kind: 'normal', archetype: 'grandma', robeCol: '#21544e', accentCol: '#EFE5CE',
+    name: '서지혜', age: 79, deathDate: SURFACE_TODAY, cause: '평생 간호 봉사 후 별세',
+    speech: '혹시 아직 아픈 망자가 있으면 제가 돌봐드려도 될까요?',
+    interrogate: {
+      question: '퇴직하고 나서도 병동을 떠나지 않으셨군요.',
+      reply: '밤에 혼자 깨는 환자들 손 잡아 주는 게 버릇이 돼서요. 이제야 푹 쉬네요.',
+    },
+    hiddenCrime: '', remainYears: 0, sealForged: false, heartBeat: false, trueDate: SURFACE_TODAY,
+    mistakeNote: '천사 같던 간호사 서지혜 님을 잘못 심판했습니다.',
+    revealTag: '청정 영혼 · 이상 없음',
+  },
+  {
+    id: 'sp_noise_neighbor', minDay: 5, kind: 'demon', archetype: 'scholar', robeCol: '#45354f', accentCol: '#B8322A',
+    name: '신망치', age: 41, deathDate: SURFACE_TODAY, cause: '계단 발 헛디딤',
+    speech: '내 집에서 내가 밤에 줄넘기하는 게 뭐 어때서요?',
+    interrogate: {
+      question: '새벽 3시마다 천장을 두드린 이유가 뭐요?',
+      reply: '아랫집 잠 못 자는 얼굴이 볼 만했거든요. 크크, 여기 천장은 얇나요?',
+    },
+    hiddenCrime: '3년간 층간소음 고의 보복 악귀', remainYears: 0, sealForged: false, heartBeat: false, trueDate: SURFACE_TODAY,
+    bribe: { amount: 115, pitch: '슬리퍼랑 115냥 드릴 테니 통과시켜 줘요.', risk: 0.35 },
+    mistakeNote: '층간소음 악귀 신망치가 지옥 대신 옆집으로 환생했습니다.',
+    revealTag: '위장 악귀! (고의 소음 저주)',
+  },
+  {
+    id: 'sp_voice_phisher', minDay: 5, kind: 'forged', archetype: 'merchant', robeCol: '#2e3438', accentCol: '#B8322A',
+    name: '황검사', age: 36, deathDate: SURFACE_TODAY, cause: '야간 귀갓길 교통사고',
+    speech: '서울중앙지검 황검사입니다. 통장 번호 확인차 왔습니다.',
+    interrogate: {
+      question: '검사 신분증 대신 저승 통행증에 먹칠을 해 두셨더군요.',
+      reply: '어르신들 목소리만 들으면 다 넘어오던데… 아차, 거울은 제발 치워!',
+    },
+    hiddenCrime: '어르신 상대 보이스피싱 주범', remainYears: 0, sealForged: true, heartBeat: false, trueDate: '2026.12.18 (위조)',
+    bribe: { amount: 180, pitch: '대포통장에서 180냥 바로 쏴드립니다!', risk: 0.42 },
+    mistakeNote: '보이스피싱 주범 황검사를 놓쳐 저승 은행이 털렸습니다.',
+    revealTag: '관인 위조! (사칭·피싱 주범)',
+  },
+  {
+    id: 'sp_chicken_nap', minDay: 5, kind: 'living', archetype: 'merchant', robeCol: '#3f4a32', accentCol: '#9A6B2F',
+    name: '권치킨', age: 43, deathDate: SURFACE_TODAY, cause: '주방 과로로 급성 쇼크',
+    speech: '어… 튀김기 타이머 꺼졌나? 아직 3분 남았는데!',
+    interrogate: {
+      question: '지금 가슴이 뛰는지 본인도 느껴지십니까?',
+      reply: '네! 배달 주문 알림음이랑 심장이 같이 쿵쾅거려요! 치킨 다 타요!',
+    },
+    hiddenCrime: '', remainYears: 37, sealForged: false, heartBeat: true, trueDate: '생존 중',
+    mistakeNote: '과로로 쓰러진 치킨집 사장 권치킨 씨를 못 돌려보냈습니다.',
+    revealTag: '심장 박동 감지! (수명 37년 남음)',
+  },
+  {
+    id: 'sp_double_seal', minDay: 6, kind: 'forged', archetype: 'scholar', robeCol: '#2f334a', accentCol: '#9A6B2F',
+    name: '양필서', age: 23, deathDate: SURFACE_TODAY, cause: '서재 작업 중 급성 호흡곤란',
+    visualAnomaly: { type: 'age_face_mismatch', hint: '서류 23세 ↔ 백발 섞인 노선비 얼굴' },
+    speech: '보시다시피 도장 선명하고 날짜도 완벽합니다! 의심 마세요.',
+    interrogate: {
+      question: '통행증엔 스물셋이라는데 수염엔 흰머리가 가득하구려.',
+      reply: '붓글씨를 하도 파서 그렇소! 에이, 200냥이면 안 보였던 거로 칩시다.',
+    },
+    hiddenCrime: '저승 통행증 200장 위조 유통', remainYears: 0, sealForged: true, heartBeat: false, trueDate: '2026.12.11 (변조)',
+    bribe: { amount: 200, pitch: '특A급 위조 패스+200냥, 평생 동업하시죠.', risk: 0.44 },
+    mistakeNote: '위조범 양필서가 환생 창구에서 또 가짜 도장을 찍었습니다.',
+    revealTag: '관인 위조! (통행증 200장 유통)',
+  },
+  {
+    id: 'sp_sauna_uncle', minDay: 6, kind: 'living', archetype: 'fisher', robeCol: '#694426', accentCol: '#2A6F68',
+    name: '배만식', age: 66, deathDate: SURFACE_TODAY, cause: '찜질방 탈수 쇼크',
+    speech: '어이구… 여긴 에어컨이 너무 세네. 식혜 한 잔 없소?',
+    interrogate: {
+      question: '어디 계시다가 여기까지 내려오셨소?',
+      reply: '황토방에서 땀 빼다 잠깐 깜빡했는데, 아들놈이 아직 날 깨울 거유!',
+    },
+    hiddenCrime: '', remainYears: 22, sealForged: false, heartBeat: true, trueDate: '생존 중',
+    mistakeNote: '불가마에서 꿀잠 자던 배만식 어르신을 영영 재워버렸습니다.',
+    revealTag: '심장 박동 감지! (수명 22년 남음)',
+  },
+  {
+    id: 'sp_blood_tyrant', minDay: 7, kind: 'demon', archetype: 'officer', robeCol: '#591e1a', accentCol: '#B8322A',
+    name: '흑천마', age: 500, deathDate: SURFACE_TODAY, cause: '야간 산행 중 실족',
+    isBoss: true, doubleForged: true, drainMult: 1.55,
+    speech: '어리석은 신입 차사여… 나는 그저 평범한 등산객이다.',
+    interrogate: {
+      question: '평범한 등산객이 제 이름을 어떻게 압니까?',
+      reply: '크크크… 내일 새벽 네가 이승으로 갈지, 내 수하가 될지 곧 판가름 나겠지.',
+    },
+    interrogate2: {
+      question: '잠깐, 내 인사기록 사망란이 비어 있던 게 네 짓이냐?',
+      reply: '하하! 명부를 찢어 널 여기로 끌어내린 게 바로 나다. 이제 네 귀환 영수증은 내 손에 있다!',
+    },
+    hiddenCrime: '삼도천 수문 파괴 기도 마왕', remainYears: 0, sealForged: true, heartBeat: false, trueDate: '2026.12.01 (말소)',
+    bribe: { amount: 260, pitch: '삼도천 절반과 황금 260냥을 넘기마.', risk: 0.48 },
+    mistakeNote: '마왕 흑천마가 환생 창구를 뚫어 지옥 비상사태가 선포됐습니다.',
+    revealTag: '위장 악귀! (관인 위조+마왕 본체)',
+  },
+];
+
+// Procedural filler pools
+const SURNAMES = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황'];
+const SENIOR_ARCHETYPES = new Set(['grandma', 'scholar', 'fisher']);
+const YOUNG_ARCHETYPES = new Set(['youth', 'student', 'noble']);
+
+function pickGivenName(rng, archetype) {
+  const bucket = ARCHETYPE_PROFILE[archetype]?.bucket || 'M_mid';
+  return pick(rng, GIVEN_NAMES_BY_BUCKET[bucket] || GIVEN_NAMES_BY_BUCKET.M_mid);
+}
+
+function buildVisualAnomalyFor(rng, archetype, defaultCause, fallbackAge) {
+  if (SENIOR_ARCHETYPES.has(archetype)) {
+    const age = 21 + Math.floor(rng() * 8);
+    return {
+      age,
+      cause: defaultCause,
+      visualAnomaly: { type: 'age_face_mismatch', hint: `서류 ${age}세 ↔ 노인 얼굴` },
+    };
+  }
+  if (YOUNG_ARCHETYPES.has(archetype)) {
+    const age = 79 + Math.floor(rng() * 10);
+    return {
+      age,
+      cause: defaultCause,
+      visualAnomaly: { type: 'age_face_mismatch', hint: `서류 ${age}세 ↔ 청년 얼굴` },
+    };
+  }
+  const age = 22 + Math.floor(rng() * 7);
+  return {
+    age,
+    cause: '향년 87세 자연 노환',
+    visualAnomaly: { type: 'age_cause_mismatch', hint: `${age}세인데 사인이 87세 노환` },
+  };
+}
+const NORMAL_CAUSES = ['가족 곁에서 평온한 노환', '오래된 지병으로 영면', '봉사 후 퇴근길 사고', '수명 만료 정상 인도'];
+const NORMAL_SPEECH = ['평생 남에게 피해 안 주고 살았습니다.', '집에 두고 온 화분이 걱정되네요.', '다음 생엔 귤나무 많은 제주에 가고 싶어요.', '덕분에 마음 편히 갑니다.'];
+const DEMON_CAUSES = ['귀갓길 심장마비', '야산 산책 중 실족', '갑작스러운 뇌출혈', '계단 발 헛디딤'];
+const DEMON_CRIMES = ['허위 계약금 편취 악귀', '사람 간 노리던 요괴', '상습 뒷담화·저주 유포범', '약한 자 괴롭힌 원귀', '가짜 영약 판매 사기귀'];
+const DEMON_SPEECH = ['저만큼 착하게 산 사람 있으면 나와 보라 하쇼!', '무슨 오해십니까? 빨리 통과시켜 주시죠.', '후… 오늘따라 여기 거울이 좀 눈부시네.', '저 그냥 평범한 동네 사람입니다.'];
+const FORGED_CAUSES = ['지병 악화로 영면', '가정 내 낙상 사고', '야간 귀갓길 교통사고', '고령으로 인한 자연사'];
+const FORGED_CRIMES = ['관인 잉크 덧칠 위조', '타인의 통행증 도용', '중죄 기록 먹물로 삭제', '밀입국 공문서 복제'];
+const FORGED_SPEECH = ['도장이 번진 건 비가 와서 그렇습니다!', '빨리 찍어 주세요, 뒤에 줄 길잖아요.', '서류 완벽한데 뭘 그렇게 꼼꼼히 봅니까?', '이승 동사무소에서 문제없댔어요!'];
+const LIVING_CAUSES = ['자택 급성 호흡 정지', '수면 중 무호흡 발작', '찜질방 탈수 쇼크', '병원 시술 중 심정지 추정'];
+const LIVING_SPEECH = ['어? 저 방금 알람 끄고 눈 감은 건데요?', '아이고 가슴이 아직 쿵쾅거리는데…', '저 내일 회사 출근해야 돼요!', '꿈속 맞죠? 꼬집어 주시면 안 돼요?'];
+
+// Interrogation reply pools (consistent tone per kind, zero contradictions)
+const NORMAL_INTERROGATE = [
+  { question: '마지막 순간에 후회하는 일이 있습니까?', reply: '별거 없습니다. 식구들한테 고맙단 말을 한 번 더 못 한 정도요.' },
+  { question: '통행증 내용과 다른 점은 없소?', reply: '이름도 나이도 다 제 것이 맞습니다. 천천히 확인해 주세요.' },
+  { question: '남들에게 원한을 산 기억은 없소?', reply: '글쎄요, 작은 다툼이야 있었겠지만 등 돌리고 산 적은 없습니다.' },
+];
+const LIVING_INTERROGATE = [
+  { question: '가슴이 뛰는 느낌이 들지 않소?', reply: '말씀하시니 심장이 귓가까지 울려요! 아직 안 끝난 거 맞죠?' },
+  { question: '쓰러지기 직전 어디에 있었소?', reply: '이불 덮고 알람 맞추고 있었어요! 내일 아침 회의 있는데!' },
+  { question: '숨이 차거나 어지럽습니까?', reply: '온몸이 저릿하고 손끝이 따뜻해요. 여기 잘못 온 거 맞죠?' },
+];
+const DEMON_INTERROGATE = [
+  { question: '사인에 적힌 그날, 혼자였소?', reply: '그걸 왜 캐물어? 그냥… 눈 마주치는 놈이 하나 있긴 했지. 크크.' },
+  { question: '착하게 살았다고 했는데 증거가 있소?', reply: '남들 다 속고 사는 세상인데 좀 챙긴 게 대수냐? 빨리 찍어라.' },
+  { question: '업경대를 자꾸 피하는 이유가 뭐요?', reply: '빛이 따가워서 그렇지! 쓸데없이 얼굴 비추다 후회하지 마라.' },
+];
+const FORGED_INTERROGATE = [
+  { question: '통행증 잉크가 묘하게 덧칠돼 있소.', reply: '에이, 비 맞아서 번진 거라니까요! 도장 안쪽까지 파 볼 필요 없소!' },
+  { question: '이 통행증은 어디서 발급받았소?', reply: '당연히 저승… 아니 동사무소에서 받았죠! 어서 넘기세요!' },
+  { question: '사망 날짜가 이상하지 않습니까?', reply: '오늘이 맞습니다! 아니… 아, 서기 실수라니까요!' },
+];
+const MISMATCH_INTERROGATE = [
+  { question: '통행증 나이와 겉모습이 영 다른데, 해명해 보시오.', reply: '어… 요즘 화장을 좀 진하게 해서요! 늙어 보이는 건 조명 탓입니다!' },
+  { question: '적힌 사인과 나이가 전혀 맞지 않소.', reply: '서류가 원래 좀 엉성하잖아요. 눈감고 찍으면 둘 다 편하죠.' },
+];
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashString(str) {
+  let h = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function pick(rng, arr) {
+  return arr[Math.floor(rng() * arr.length)];
+}
+
+export function getExpectedVerdict(kind) {
+  if (kind === 'normal') return 'reincarnate';
+  if (kind === 'living') return 'return_living';
+  return 'hell';
+}
+
+function fallbackInterrogate(kind, visualAnomaly, seqId) {
+  const pool = visualAnomaly
+    ? MISMATCH_INTERROGATE
+    : (kind === 'normal' ? NORMAL_INTERROGATE
+      : (kind === 'living' ? LIVING_INTERROGATE
+        : (kind === 'demon' ? DEMON_INTERROGATE : FORGED_INTERROGATE)));
+  return pool[hashString(seqId) % pool.length];
+}
+
+function normalizeSoul(raw, seqId, day) {
+  const expectedVerdict = getExpectedVerdict(raw.kind);
+  const redOutfit = raw.robeCol === '#74221d' || raw.robeCol === '#7b222a' || raw.robeCol === '#591e1a' || raw.robeCol === '#6d3121';
+  const exprIdx = hashString(`${raw.id}_${seqId}_${day}`) % SURFACE_EXPRESSIONS.length;
+  const expression = SURFACE_EXPRESSIONS[exprIdx];
+  const inter = raw.interrogate || fallbackInterrogate(raw.kind, raw.visualAnomaly, seqId);
+  return {
+    uid: seqId,
+    id: raw.id,
+    isSpecial: !!raw.isSpecial,
+    isTutorial: !!raw.isTutorial,
+    isBoss: !!raw.isBoss,
+    doubleForged: !!(raw.doubleForged || (raw.kind === 'demon' && raw.sealForged)),
+    rushTimerSec: Number(raw.rushTimerSec || 0),
+    drainMult: Number(raw.drainMult || (raw.isBoss ? 1.55 : 1.0)),
+    day,
+    kind: raw.kind, // 'normal' | 'demon' | 'forged' | 'living'
+    interrogated: false,
+    interrogateCount: 0,
+    maxInterrogations: raw.interrogate2 ? 2 : 1,
+    interrogate: { question: inter.question, reply: inter.reply },
+    interrogate2: raw.interrogate2 ? { question: raw.interrogate2.question, reply: raw.interrogate2.reply } : null,
+    visualAnomaly: raw.visualAnomaly ? { ...raw.visualAnomaly } : null,
+    surface: {
+      archetype: raw.archetype,
+      expression,
+      robeCol: raw.robeCol,
+      accentCol: raw.accentCol,
+      redOutfit,
+      name: raw.name,
+      age: raw.age,
+      deathDate: SURFACE_TODAY,
+      cause: raw.cause,
+      speech: raw.speech,
+      sealLooksOk: true,
+      visualAnomaly: raw.visualAnomaly ? { ...raw.visualAnomaly } : null,
+    },
+    truth: {
+      expectedVerdict,
+      hiddenCrime: raw.hiddenCrime || '',
+      remainYears: raw.remainYears || 0,
+      sealForged: !!raw.sealForged,
+      heartBeat: !!raw.heartBeat,
+      trueDate: raw.trueDate || SURFACE_TODAY,
+      revealTag: raw.revealTag,
+      mistakeNote: raw.mistakeNote,
+      visualAnomaly: raw.visualAnomaly ? { ...raw.visualAnomaly } : null,
+    },
+    bribe: raw.bribe ? { ...raw.bribe, decided: null } : null,
+    scan: {
+      face: false,
+      chest: false,
+      seal: false,
+      everScanned: false,
+      anomalyFound: false,
+    },
+  };
+}
+
+function makeProceduralSoul(rng, kind, day, seqId) {
+  const cfg = getDayConfig(day);
+  const archetype = pick(rng, ARCHETYPES);
+  const name = pick(rng, SURNAMES) + pickGivenName(rng, archetype);
+  const [minA, maxA] = ARCHETYPE_AGE_RANGE[archetype] || [25, 65];
+  let age = minA + Math.floor(rng() * (maxA - minA + 1));
+
+  const redBias = day === 3 && kind === 'demon' && rng() < 0.7;
+  const robePool = redBias
+    ? ['#74221d', '#7b222a', '#6d3121']
+    : ['#2B3B45', '#3d3935', '#21544e', '#4d4a46', '#74221d', '#45354f', '#575049'];
+  const robeCol = pick(rng, robePool);
+  const accentCol = pick(rng, ['#9A6B2F', '#EFE5CE', '#2A6F68', '#6E5A44']);
+
+  let cause;
+  let speech;
+  let hiddenCrime = '';
+  let remainYears = 0;
+  let sealForged = false;
+  let heartBeat = false;
+  let trueDate = SURFACE_TODAY;
+  let revealTag;
+  let mistakeNote;
+  let bribe = null;
+  let visualAnomaly = null;
+  let interrogate;
+
+  if (kind === 'normal') {
+    cause = pick(rng, NORMAL_CAUSES);
+    if (cause.includes('노환') && age < 68) {
+      cause = '오래된 지병으로 영면';
+    }
+    speech = pick(rng, NORMAL_SPEECH);
+    interrogate = pick(rng, NORMAL_INTERROGATE);
+    revealTag = '청정 영혼 · 이상 없음';
+    mistakeNote = `선량한 망자 ${name}(${age})에게 잘못 도장을 찍었습니다.`;
+  } else if (kind === 'demon') {
+    cause = pick(rng, DEMON_CAUSES);
+    speech = pick(rng, DEMON_SPEECH);
+    hiddenCrime = pick(rng, DEMON_CRIMES);
+    if (day >= 2 && rng() < 0.40) {
+      const anom = buildVisualAnomalyFor(rng, archetype, cause, age);
+      age = anom.age;
+      cause = anom.cause;
+      visualAnomaly = anom.visualAnomaly;
+    }
+    interrogate = visualAnomaly ? pick(rng, MISMATCH_INTERROGATE) : pick(rng, DEMON_INTERROGATE);
+    revealTag = `위장 악귀! (${hiddenCrime})`;
+    mistakeNote = `${hiddenCrime} ${name}을(를) 환생시켜 저승이 발칵 뒤집혔습니다.`;
+    if (rng() < cfg.bribeRate) {
+      const amt = 80 + day * 15 + Math.floor(rng() * 40);
+      bribe = { amount: amt, pitch: `조용히 환생시켜 주시면 ${amt}냥 드리죠.`, risk: +(0.26 + rng() * 0.14).toFixed(2) };
+    }
+  } else if (kind === 'forged') {
+    cause = pick(rng, FORGED_CAUSES);
+    speech = pick(rng, FORGED_SPEECH);
+    hiddenCrime = pick(rng, FORGED_CRIMES);
+    sealForged = true;
+    trueDate = `2026.12.${10 + Math.floor(rng() * 11)} (위조)`;
+    if (day >= 2 && rng() < 0.42) {
+      const anom = buildVisualAnomalyFor(rng, archetype, cause, age);
+      age = anom.age;
+      cause = anom.cause;
+      visualAnomaly = anom.visualAnomaly;
+    }
+    interrogate = visualAnomaly ? pick(rng, MISMATCH_INTERROGATE) : pick(rng, FORGED_INTERROGATE);
+    revealTag = `관인 위조! (${hiddenCrime})`;
+    mistakeNote = `가짜 서류범 ${name}(${hiddenCrime})에게 감쪽같이 속았습니다.`;
+    if (rng() < cfg.bribeRate) {
+      const amt = 90 + day * 18 + Math.floor(rng() * 45);
+      bribe = { amount: amt, pitch: `도장 번진 건 ${amt}냥으로 눈감아 주십쇼.`, risk: +(0.28 + rng() * 0.16).toFixed(2) };
+    }
+  } else {
+    cause = pick(rng, LIVING_CAUSES);
+    speech = pick(rng, LIVING_SPEECH);
+    interrogate = pick(rng, LIVING_INTERROGATE);
+    heartBeat = true;
+    trueDate = '생존 중';
+    remainYears = 15 + Math.floor(rng() * 50);
+    revealTag = `심장 박동 감지! (수명 ${remainYears}년 남음)`;
+    mistakeNote = `아직 살아 숨 쉬는 ${name}(${age})을(를) 잘못 보냈습니다.`;
+  }
+
+  return normalizeSoul({
+    id: `proc_${seqId}`,
+    isSpecial: false,
+    isTutorial: false,
+    kind,
+    archetype,
+    robeCol,
+    accentCol,
+    name,
+    age,
+    deathDate: SURFACE_TODAY,
+    cause,
+    speech,
+    interrogate,
+    visualAnomaly,
+    hiddenCrime,
+    remainYears,
+    sealForged,
+    heartBeat,
+    trueDate,
+    revealTag,
+    mistakeNote,
+    bribe,
+  }, seqId, day);
+}
+
+function pickKind(rng, weights) {
+  const r = rng();
+  let acc = 0;
+  for (const k of ['normal', 'demon', 'forged', 'living']) {
+    acc += weights[k] || 0;
+    if (r <= acc) return k;
+  }
+  return 'normal';
+}
+
+function avoidAdjacentArchetypes(queue, rng, fixedIndices = new Set()) {
+  const hasAdjacent = (arr) => {
+    for (let i = 1; i < arr.length; i++) {
+      if (arr[i].surface.archetype === arr[i - 1].surface.archetype) return true;
+    }
+    return false;
+  };
+  if (!hasAdjacent(queue)) return;
+
+  // 1st pass: frequency-aware greedy rebuild placing non-fixed souls so max-count archetypes are spaced apart
+  const rebuild = () => {
+    const out = new Array(queue.length).fill(null);
+    const remaining = [];
+    for (let i = 0; i < queue.length; i++) {
+      if (fixedIndices.has(i)) out[i] = queue[i];
+      else remaining.push(queue[i]);
+    }
+    const used = new Array(remaining.length).fill(false);
+    for (let i = 0; i < out.length; i++) {
+      if (out[i] !== null) continue;
+      const prevA = i > 0 && out[i - 1] ? out[i - 1].surface.archetype : null;
+      const nextA = i < out.length - 1 && out[i + 1] ? out[i + 1].surface.archetype : null;
+
+      // Count remaining frequencies
+      const freq = {};
+      for (let k = 0; k < remaining.length; k++) {
+        if (!used[k]) {
+          const a = remaining[k].surface.archetype;
+          freq[a] = (freq[a] || 0) + 1;
+        }
+      }
+      // Prefer highest-frequency compatible archetype (tie-broken by small shuffle via rng)
+      let bestK = -1;
+      let bestScore = -1;
+      for (let k = 0; k < remaining.length; k++) {
+        if (used[k]) continue;
+        const a = remaining[k].surface.archetype;
+        if (a === prevA || a === nextA) continue;
+        const score = (freq[a] || 0) + rng() * 0.4;
+        if (score > bestScore) {
+          bestScore = score;
+          bestK = k;
+        }
+      }
+      if (bestK === -1) return null;
+      out[i] = remaining[bestK];
+      used[bestK] = true;
+    }
+    return out;
+  };
+
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const rebuilt = rebuild();
+    if (rebuilt && !hasAdjacent(rebuilt)) {
+      for (let i = 0; i < queue.length; i++) queue[i] = rebuilt[i];
+      return;
+    }
+  }
+
+  // 2nd pass: if even frequency interleaving cannot separate specials, mutate the most over-represented procedural soul
+  for (let step = 0; step < 6 && hasAdjacent(queue); step++) {
+    const counts = {};
+    for (const s of queue) counts[s.surface.archetype] = (counts[s.surface.archetype] || 0) + 1;
+    let worstIdx = -1;
+    let worstCnt = 0;
+    for (let i = 0; i < queue.length; i++) {
+      if (fixedIndices.has(i) || queue[i].isSpecial) continue;
+      const c = counts[queue[i].surface.archetype] || 0;
+      if (c > worstCnt) {
+        worstCnt = c;
+        worstIdx = i;
+      }
+    }
+    if (worstIdx < 0) break;
+    const s = queue[worstIdx];
+    const leastPool = ARCHETYPES.filter((a) => !counts[a]);
+    const newArch = pick(rng, leastPool.length ? leastPool : ARCHETYPES.filter((a) => a !== s.surface.archetype));
+    const surname = s.surface.name.slice(0, 1);
+    s.surface.archetype = newArch;
+    s.surface.name = surname + pickGivenName(rng, newArch);
+    if (s.visualAnomaly && (s.kind === 'demon' || s.kind === 'forged')) {
+      const anom = buildVisualAnomalyFor(rng, newArch, s.surface.cause, s.surface.age);
+      s.surface.age = anom.age;
+      s.surface.cause = anom.cause;
+      s.visualAnomaly = anom.visualAnomaly;
+      s.surface.visualAnomaly = { ...anom.visualAnomaly };
+      s.truth.visualAnomaly = { ...anom.visualAnomaly };
+    } else {
+      const [minA, maxA] = ARCHETYPE_AGE_RANGE[newArch] || [25, 65];
+      s.surface.age = minA + Math.floor(rng() * (maxA - minA + 1));
+      if (s.kind === 'normal' && s.surface.cause.includes('노환') && s.surface.age < 68) {
+        s.surface.cause = '오래된 지병으로 영면';
+      }
+    }
+    if (s.kind === 'normal') {
+      s.truth.mistakeNote = `선량한 망자 ${s.surface.name}(${s.surface.age})에게 잘못 도장을 찍었습니다.`;
+    } else if (s.kind === 'living') {
+      s.truth.mistakeNote = `아직 살아 숨 쉬는 ${s.surface.name}(${s.surface.age})을(를) 잘못 보냈습니다.`;
+    } else if (s.kind === 'forged') {
+      s.truth.mistakeNote = `가짜 서류범 ${s.surface.name}(${s.truth.hiddenCrime})에게 감쪽같이 속았습니다.`;
+    } else if (s.kind === 'demon') {
+      s.truth.mistakeNote = `${s.truth.hiddenCrime} ${s.surface.name}을(를) 환생시켜 저승이 발칵 뒤집혔습니다.`;
+    }
+    const rebuilt = rebuild();
+    if (rebuilt && !hasAdjacent(rebuilt)) {
+      for (let i = 0; i < queue.length; i++) queue[i] = rebuilt[i];
+      return;
+    }
+  }
+}
+
+export function generateDayQueue(day, seed = 49, usedSpecialIds = []) {
+  const cfg = getDayConfig(day);
+  const rng = mulberry32((seed * 2654435761 + day * 97471) >>> 0);
+  const queue = [];
+
+  // v0.3 FIRST 10-SECOND HOOK: Soul #1 is demon (최빌라) with interactive 2-step tutorial!
+  if (day === 1) {
+    const d1Order = ['sp_villa_scammer', 'sp_kind_halmoni', 'sp_ramen_gamer', 'sp_endoscopy_dad'];
+    for (let i = 0; i < d1Order.length; i++) {
+      const sid = d1Order[i];
+      const sp = SPECIAL_SOULS.find((x) => x.id === sid);
+      if (sp) {
+        queue.push(normalizeSoul({
+          ...sp,
+          isSpecial: true,
+          isTutorial: i === 0,
+        }, `d1_${i}`, 1));
+      }
+    }
+    return queue;
+  }
+
+  const usedSet = new Set(usedSpecialIds);
+  if (day === 7) usedSet.add('sp_blood_tyrant'); // Reserve boss for final slot on Day 7!
+  const availSpecial = SPECIAL_SOULS.filter((x) => x.minDay <= day && !usedSet.has(x.id));
+  const shuffledSpecial = [...availSpecial].sort(() => rng() - 0.5);
+  const maxSp = day === 7 ? 2 : (day <= 3 ? 2 : 3);
+  const spCount = Math.min(shuffledSpecial.length, maxSp);
+  for (let i = 0; i < spCount; i++) {
+    queue.push(normalizeSoul({ ...shuffledSpecial[i], isSpecial: true }, `d${day}_sp_${i}`, day));
+  }
+
+  const targetLen = day === 7 ? cfg.quota - 1 : cfg.quota;
+  while (queue.length < targetLen) {
+    const kind = pickKind(rng, cfg.weights);
+    queue.push(makeProceduralSoul(rng, kind, day, `d${day}_p_${queue.length}`));
+  }
+
+  for (let i = queue.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [queue[i], queue[j]] = [queue[j], queue[i]];
+  }
+
+  // v0.4 Escalating scripted encounters
+  // Day 5: Double-forged culprit (demon face + cracked forged seal simultaneously!)
+  if (day === 5) {
+    const target = queue.find((s) => s.kind === 'demon') || queue.find((s) => s.kind === 'forged') || queue[0];
+    if (target) {
+      target.kind = 'demon';
+      target.doubleForged = true;
+      target.truth.expectedVerdict = 'hell';
+      target.truth.sealForged = true;
+      target.truth.trueDate = '2026.12.14 (이중위조)';
+      if (!target.truth.hiddenCrime) target.truth.hiddenCrime = '이중 위장 악귀 · 관인 복제';
+      target.truth.revealTag = `이중 위조 적발! (${target.truth.hiddenCrime})`;
+    }
+  }
+
+  const fixedIndices = new Set();
+  // Day 7: Final Boss 흑천마 guaranteed as the last customer of the week!
+  if (day === 7) {
+    const boss = SPECIAL_SOULS.find((x) => x.id === 'sp_blood_tyrant');
+    if (boss) {
+      queue.push(normalizeSoul({ ...boss, isSpecial: true, isBoss: true, doubleForged: true, drainMult: 1.55 }, 'd7_boss', 7));
+      fixedIndices.add(queue.length - 1);
+    }
+  }
+
+  // v0.6 Shuffle guard: prevent identical archetypes from appearing back-to-back on the same day
+  avoidAdjacentArchetypes(queue, rng, fixedIndices);
+
+  // Day 3 / 6 / Endless (index 1): Urgent rush-timer customer (applied after shuffle guard)
+  if ((day === 3 || day === 6 || day >= 8) && queue.length >= 2) {
+    const rIdx = Math.min(1, queue.length - 1);
+    queue[rIdx].rushTimerSec = day === 3 ? 16 : 15;
+  }
+
+  return queue;
+}
