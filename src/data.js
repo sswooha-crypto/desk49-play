@@ -194,7 +194,7 @@ export const UPGRADES = [
   },
 ];
 
-// 11 visual character archetypes (gisaeng deferred until Flow quota resets)
+// 12 visual character archetypes
 export const ARCHETYPES = [
   'scholar',   // 선비 갓 & 도포
   'merchant',  // 보부상 / 졸부
@@ -207,6 +207,7 @@ export const ARCHETYPES = [
   'shaman',    // 무녀
   'fisher',    // 어부
   'student',   // 여대생
+  'gisaeng',   // 기생 / 악사
 ];
 
 // Gender & generation bucket per archetype (guarantees ZERO name↔portrait mismatch)
@@ -222,6 +223,7 @@ export const ARCHETYPE_PROFILE = {
   shaman: { gender: 'F', ageTier: 'mid', bucket: 'F_mid' },
   fisher: { gender: 'M', ageTier: 'senior', bucket: 'M_senior' },
   student: { gender: 'F', ageTier: 'young', bucket: 'F_young' },
+  gisaeng: { gender: 'F', ageTier: 'young', bucket: 'F_young' },
 };
 
 export const GIVEN_NAMES_BY_BUCKET = {
@@ -246,6 +248,7 @@ export const ARCHETYPE_AGE_RANGE = {
   shaman: [38, 62],
   fisher: [46, 70],
   student: [20, 27],
+  gisaeng: [23, 38],
 };
 
 // Neutral surface expressions decoupled from soul kind
@@ -388,7 +391,7 @@ export const SPECIAL_SOULS = [
     revealTag: '청정 영혼 · 이상 없음',
   },
   {
-    id: 'sp_gumiho_lady', minDay: 3, kind: 'demon', archetype: 'noble', robeCol: '#7b222a', accentCol: '#9A6B2F',
+    id: 'sp_gumiho_lady', minDay: 3, kind: 'demon', archetype: 'gisaeng', robeCol: '#7b222a', accentCol: '#9A6B2F',
     name: '홍여울', age: 31, deathDate: SURFACE_TODAY, cause: '보름달 아래 산책 중 실족',
     speech: '호호, 전 간 같은 건 입에도 못 대는 순한 규수랍니다.',
     interrogate: {
@@ -550,7 +553,7 @@ export const SPECIAL_SOULS = [
 // Procedural filler pools
 const SURNAMES = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황'];
 const SENIOR_ARCHETYPES = new Set(['grandma', 'scholar', 'fisher']);
-const YOUNG_ARCHETYPES = new Set(['youth', 'student', 'noble']);
+const YOUNG_ARCHETYPES = new Set(['youth', 'student', 'gisaeng', 'noble']);
 
 function pickGivenName(rng, archetype) {
   const bucket = ARCHETYPE_PROFILE[archetype]?.bucket || 'M_mid';

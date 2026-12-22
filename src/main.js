@@ -328,6 +328,7 @@ function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
   });
   renderer.setRushRemaining(_rushRemaining);
   if (soul.isBoss) {
+    hideDayBriefing();
     audio.bossEnter();
     showToast('최종 손님 흑천마! 영력 소모 증가 (2차 추궁 가능)', 'bad', { belowPlacard: true });
   } else {
