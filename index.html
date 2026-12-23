@@ -893,6 +893,46 @@
     .codex-row.locked { color: var(--wood-border); background: var(--hanji-shade); }
     .btn-row { display: flex; gap: 8px; }
 
+    .reset-box {
+      padding: 8px 10px;
+      border-radius: 3px;
+      background: var(--hanji-light);
+      border: 1.5px solid var(--wood-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .reset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .btn-danger-soft {
+      padding: 7px 6px;
+      border-radius: 3px;
+      border: 1.8px solid var(--wood-border);
+      background: var(--hanji-shade);
+      color: var(--ink);
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+      word-break: keep-all;
+    }
+
+    .btn-danger-soft.danger {
+      border-color: var(--seal-red);
+      color: var(--seal-red);
+      background: var(--hanji-light);
+    }
+
+    .btn-danger-soft.armed {
+      background: var(--seal-red);
+      border-color: var(--ink);
+      color: var(--hanji-light);
+    }
+
     /* v0.4 Inspector modal, 3-cut Epilogue, Codex Meta Rewards */
     .ins-hero {
       display: flex;
@@ -1340,12 +1380,13 @@
         <div class="epilogue-cuts" id="endingEpilogue" style="display:none;"></div>
         <img class="report-img" id="reportPreview" alt="염라국 귀환 정산서" />
         <div class="btn-row">
-          <button class="btn-primary" id="btnDownloadReport" style="font-size:14px;padding:10px;">시말서 PNG 저장</button>
-          <button class="btn-secondary" id="btnEndless" style="display:none;">무한 야근</button>
+          <button class="btn-primary" id="btnDownloadReport" style="font-size:13px;padding:10px 8px;flex:1;">시말서 PNG 저장</button>
+          <button class="btn-secondary" id="btnShareText" style="font-size:12.5px;padding:10px 8px;flex:1;">결과 텍스트 공유</button>
         </div>
         <div class="btn-row">
-          <button class="btn-secondary" id="btnEnterAct2" style="display:none;background:var(--desk);color:var(--hanji-light);border-color:var(--ink);">2막: 특별 창구</button>
-          <button class="btn-secondary" id="btnRestart">1일차부터 다시 출근</button>
+          <button class="btn-secondary" id="btnEndless" style="display:none;flex:1;">무한 야근</button>
+          <button class="btn-secondary" id="btnEnterAct2" style="display:none;flex:1;background:var(--desk);color:var(--hanji-light);border-color:var(--ink);">2막: 특별 창구</button>
+          <button class="btn-secondary" id="btnRestart" style="flex:1;">1일차부터 다시 출근</button>
         </div>
       </div>
     </section>
@@ -1439,8 +1480,16 @@
             <div class="shortcut-item"><kbd>Esc</kbd><span>모달 닫기</span></div>
           </div>
         </div>
+        <div class="reset-box">
+          <div class="setting-label">진행 데이터 초기화</div>
+          <div class="setting-desc">오작동 방지를 위해 2번 탭해야 실행됩니다 (4초 후 자동 취소).</div>
+          <div class="reset-grid">
+            <button class="btn-danger-soft" id="btnResetRun">현재 근무만 초기화</button>
+            <button class="btn-danger-soft danger" id="btnResetAll">전체 초기화 (도감 포함)</button>
+          </div>
+        </div>
         <div class="setting-desc" style="text-align:center;">
-          모든 진행·도감·설정은 이 기기(localStorage)에만 저장되며 외부 서버로 전송되지 않습니다.
+          버전 v1.0.1 · 오프라인 완결판 · 모든 데이터는 이 기기(localStorage)에만 저장됩니다.
         </div>
       </div>
     </section>

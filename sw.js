@@ -1,9 +1,10 @@
-/* sw.js — 《저승창구 49번》 Offline-First Service Worker (v0.7.0) */
-const CACHE_NAME = 'desk49-v0.7.0';
+/* sw.js — 《저승창구 49번》 Offline-First Service Worker (v1.0.1) */
+const CACHE_NAME = 'desk49-v1.0.1';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
+  './privacy.html',
   './manifest.webmanifest',
   './src/data.js',
   './src/engine.js',

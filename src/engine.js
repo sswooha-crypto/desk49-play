@@ -19,6 +19,7 @@ export function createInitialMeta() {
     act2Unlocked: false,
     act2Cleared: false,
     dailyRecords: {},
+    seenGuides: { lurker: false, fakePulse: false },
   };
 }
 
@@ -72,6 +73,9 @@ export function syncMetaFromState(meta, state) {
   if (!Array.isArray(m.endingsSeen)) m.endingsSeen = [];
   if (!m.dailyRecords || typeof m.dailyRecords !== 'object' || Array.isArray(m.dailyRecords)) {
     m.dailyRecords = {};
+  }
+  if (!m.seenGuides || typeof m.seenGuides !== 'object' || Array.isArray(m.seenGuides)) {
+    m.seenGuides = { lurker: false, fakePulse: false };
   }
   for (const id of (state?.discoveredIds || [])) {
     if (!m.discoveredIds.includes(id)) m.discoveredIds.push(id);
@@ -139,6 +143,10 @@ export function loadMeta() {
       dailyRecords: (parsed?.dailyRecords && typeof parsed.dailyRecords === 'object' && !Array.isArray(parsed.dailyRecords))
         ? parsed.dailyRecords
         : {},
+      seenGuides: {
+        lurker: !!parsed?.seenGuides?.lurker,
+        fakePulse: !!parsed?.seenGuides?.fakePulse,
+      },
     };
   } catch {
     return createInitialMeta();
@@ -159,6 +167,7 @@ export function createInitialState(seed = Date.now() & 0xfffffff, meta = null, o
     dateKey,
     dailyScore: 0,
     dailyRecorded: false,
+    dailyLog: [],
     act2BossDefeated: false,
     seed,
     day: 1,
@@ -324,6 +333,8 @@ export function timeoutRushSoul(state) {
     isBribeAudit: false,
   });
   if (state.mistakes.length > 16) state.mistakes.length = 16;
+  if (!Array.isArray(state.dailyLog)) state.dailyLog = [];
+  state.dailyLog.push({ outcome: 'timeout', scanned: false });
 
   state.queueIdx += 1;
   let dayFinished = false;
@@ -466,6 +477,7 @@ export function startDay(state, dayNum = state.day) {
   const q = generateDayQueue(state.day, seedOrKey, state.usedSpecialIds, state.mode || 'act1');
   state.queue = q;
   state.queueIdx = 0;
+  if (state.mode === 'daily') state.dailyLog = [];
   for (const s of q) {
     if (s.isSpecial && !state.usedSpecialIds.includes(s.id)) {
       state.usedSpecialIds.push(s.id);
@@ -713,6 +725,8 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     state.totalCorrect += 1;
     state.dayStats.correct += 1;
   }
+  if (!Array.isArray(state.dailyLog)) state.dailyLog = [];
+  state.dailyLog.push({ outcome, scanned: !!scanVerified });
 
   state.queueIdx += 1;
   let dayFinished = false;
@@ -963,6 +977,71 @@ export function getAccuracy(state) {
   return Math.round((state.totalCorrect / state.totalJudged) * 100);
 }
 
+export function buildShareText(state) {
+  const mode = state?.mode || 'act1';
+  const title = state?.ending === 'act2_master'
+    ? '삼도천 대판관'
+    : (state?.metaBonuses?.title || '수습 차사');
+  const acc = getAccuracy(state);
+  const judged = state?.totalJudged || 0;
+  const correct = state?.totalCorrect || 0;
+
+  if (mode === 'daily') {
+    const dk = state?.dateKey || getTodayDateKey();
+    const log = Array.isArray(state?.dailyLog) ? state.dailyLog : [];
+    const emojis = log.map((entry) => {
+      if (entry?.outcome === 'bribed_pass') return '🟧';
+      if (entry?.outcome === 'double_cross') return '🟦';
+      if (entry?.outcome === 'wrong' || entry?.outcome === 'timeout') return '🟥';
+      return entry?.scanned ? '🟩' : '🟨';
+    }).join('');
+    const row = emojis || '⬜';
+    const score = Number(state?.dailyScore || 0).toLocaleString();
+    return [
+      `저승창구 49번 · 오늘의 창구 (${dk})`,
+      row,
+      `점수 ${score}점 · 정확도 ${acc}% (${correct}/${judged}) · 칭호 [${title}] #저승창구49번`,
+    ].join('\n');
+  }
+
+  const endInfo = state?.ending
+    ? getEndingInfo(state.ending)
+    : {
+      grade: acc >= 90 ? 'S' : (acc >= 75 ? 'A' : (acc >= 60 ? 'B' : 'C')),
+      title: `${state?.day || 1}일차 근무 중`,
+    };
+  const modeLabel = mode === 'act2' ? '2막 염라 특별 창구' : '1막 제49번 창구';
+  const nyang = Number(state?.nyang || 0).toLocaleString();
+  const target = Number(state?.bailTarget || (mode === 'act2' ? ACT2_BAIL_TARGET : BAIL_TARGET)).toLocaleString();
+  const streak = state?.bestStreak || 0;
+  return [
+    `저승창구 49번 · ${modeLabel}`,
+    `[${endInfo.grade}] ${endInfo.title} · 보석금 ${nyang}/${target}냥`,
+    `정확도 ${acc}% (${correct}/${judged}) · 최고 ${streak}연속 · 칭호 [${title}] #저승창구49번`,
+  ].join('\n');
+}
+
+export function clearSavedRun() {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.removeItem(SAVE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearAllProgress() {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(META_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function saveGame(state) {
   try {
     if (typeof localStorage === 'undefined') return;
@@ -983,6 +1062,7 @@ export function loadGame() {
     if (parsed.dateKey === undefined) parsed.dateKey = null;
     if (typeof parsed.dailyScore !== 'number') parsed.dailyScore = 0;
     if (typeof parsed.dailyRecorded !== 'boolean') parsed.dailyRecorded = false;
+    if (!Array.isArray(parsed.dailyLog)) parsed.dailyLog = [];
     if (typeof parsed.act2BossDefeated !== 'boolean') parsed.act2BossDefeated = false;
     if (typeof parsed.scanVerifiedCount !== 'number') parsed.scanVerifiedCount = 0;
     if (typeof parsed.unscannedStamps !== 'number') parsed.unscannedStamps = 0;

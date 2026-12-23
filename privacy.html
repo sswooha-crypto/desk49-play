@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#3B2E23" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23efe5ce' stroke='%231c1a18' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23b8322a' stroke-width='5'/%3E%3Ctext x='32' y='40' font-size='22' text-anchor='middle' fill='%23b8322a' font-family='serif'%3E49%3C/text%3E%3C/svg%3E" />
+  <title>개인정보처리방침 — 저승창구 49번</title>
+  <style>
+    :root {
+      --hanji: #efe5ce;
+      --hanji-shade: #dfcfaf;
+      --hanji-light: #f8f2e4;
+      --ink: #1c1a18;
+      --desk: #3b2e23;
+      --wood-border: #6e5a44;
+      --seal-red: #b8322a;
+      --jade: #2a6f68;
+      --mist: #2b3b45;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      --font-serif: "AppleMyungjo", "Batang", "Noto Serif KR", Georgia, serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: max(20px, env(safe-area-inset-top)) 14px max(28px, env(safe-area-inset-bottom));
+      min-height: 100dvh;
+      background: linear-gradient(180deg, #223038 0%, var(--mist) 55%, #231c16 100%);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.62;
+    }
+
+    .sheet {
+      position: relative;
+      max-width: 720px;
+      margin: 0 auto;
+      background: linear-gradient(180deg, var(--hanji-light) 0%, var(--hanji) 100%);
+      border: 2.5px solid var(--ink);
+      border-radius: 6px;
+      padding: 28px 20px 24px;
+      box-shadow: 0 8px 0 var(--desk), 0 18px 40px rgba(28, 26, 24, 0.45);
+      word-break: keep-all;
+    }
+
+    .sheet::before {
+      content: "공식 문서";
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--desk);
+      color: var(--hanji-light);
+      border: 2px solid var(--ink);
+      border-radius: 3px;
+      padding: 1px 16px;
+      font-family: var(--font-serif);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+    }
+
+    header {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      text-align: center;
+    }
+
+    .kicker {
+      font-family: var(--font-serif);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--wood-border);
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .meta {
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--wood-border);
+    }
+
+    .badge {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 3px 10px;
+      border-radius: 3px;
+      border: 1.5px solid var(--ink);
+      background: var(--jade);
+      color: var(--hanji-light);
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    h2 {
+      margin: 22px 0 8px;
+      font-family: var(--font-serif);
+      font-size: 16.5px;
+      font-weight: 900;
+      color: var(--desk);
+      border-left: 4px solid var(--seal-red);
+      padding-left: 9px;
+    }
+
+    p { margin: 0 0 10px; font-size: 13.5px; }
+
+    ul {
+      margin: 0 0 12px;
+      padding-left: 20px;
+      font-size: 13.5px;
+    }
+
+    li { margin-bottom: 4px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 8px 0 12px;
+      border: 1.5px solid var(--wood-border);
+      border-radius: 4px;
+      background: var(--hanji-light);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--hanji-shade);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--hanji-shade);
+      font-family: var(--font-serif);
+      font-weight: 900;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      background: var(--hanji-shade);
+      padding: 1px 4px;
+      border-radius: 2px;
+    }
+
+    .en-box {
+      margin-top: 22px;
+      padding: 14px 15px;
+      border-radius: 4px;
+      background: var(--hanji-light);
+      border: 1.8px solid var(--wood-border);
+    }
+
+    .en-box h2 {
+      margin-top: 0;
+      border-left-color: var(--jade);
+    }
+
+    .actions {
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1.5px solid var(--wood-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 14px;
+      border-radius: 4px;
+      border: 2px solid var(--ink);
+      background: var(--seal-red);
+      color: var(--hanji-light);
+      text-decoration: none;
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+
+    .foot-note {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--wood-border);
+    }
+
+    @media (max-width: 480px) {
+      .sheet { padding: 24px 14px 20px; }
+      h1 { font-size: 21px; }
+      p, ul, li { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header>
+      <div class="kicker">삼도천 출입국 관리사무소 · 제49번 창구</div>
+      <h1>개인정보처리방침</h1>
+      <div class="meta">《저승창구 49번》 · 시행일 2026년 12월 23일 (버전 v1.0.1)</div>
+      <div class="badge">개인정보 수집 0건 · 광고 0% · 오프라인 전용</div>
+    </header>
+
+    <h2>1. 개인정보 수집 여부</h2>
+    <p>《저승창구 49번》(웹 / PWA / iOS / Android 패키지)은 회원 가입이나 로그인 없이 바로 실행되는 오프라인 추리 게임입니다. 이름, 이메일, 전화번호, 위치 정보, 기기 식별자, 결제 정보 등 어떠한 개인정보도 수집하거나 외부 서버로 전송하지 않습니다.</p>
+
+    <h2>2. 기기 내 로컬 저장 데이터 (localStorage)</h2>
+    <p>게임 진행 상태와 환경 설정을 유지하기 위해 아래 3개 키만 사용자의 기기 내부에 저장됩니다.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>저장 키</th>
+            <th>저장 항목</th>
+            <th>외부 전송</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>desk49_save_v1</code></td>
+            <td>현재 일차, 보유 냥, 신뢰 인장, 장비 강화 단계, 진행 중 손님 큐</td>
+            <td>없음</td>
+          </tr>
+          <tr>
+            <td><code>desk49_meta_v1</code></td>
+            <td>발견한 특수 망자 도감 ID, 달성 엔딩, 해금 칭호, 오늘의 창구 최고 점수, 최초 안내 확인 여부</td>
+            <td>없음</td>
+          </tr>
+          <tr>
+            <td><code>desk49_settings_v1</code></td>
+            <td>BGM·효과음 음량, 진동 피드백, 화면 흔들림 줄이기 설정</td>
+            <td>없음</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>웹 버전은 오프라인 실행을 위해 Service Worker(<code>sw.js</code>)로 게임 정적 파일(HTML, JS, WebP, MP3, 아이콘)만 브라우저 캐시에 저장합니다. 모바일 앱에서 <strong>시말서 PNG 저장·공유</strong> 기능을 사용할 때 생성된 임시 PNG 파일은 기기 캐시 디렉터리에 저장된 뒤 OS 기본 공유 시트로만 전달되며 외부 서버로 업로드되지 않습니다.</p>
+
+    <h2>3. 광고 · 분석 도구 · 제3자 제공</h2>
+    <ul>
+      <li>외부 광고 SDK 및 맞춤형 광고: <strong>없음</strong></li>
+      <li>분석·추적 스크립트(Google Analytics 등): <strong>없음</strong></li>
+      <li>외부 CDN·웹폰트·원격 API 호출: <strong>없음</strong></li>
+      <li>제3자 개인정보 제공 및 위탁: <strong>없음</strong></li>
+    </ul>
+
+    <h2>4. 데이터 삭제 방법</h2>
+    <p>게임 내 <strong>설정 &rarr; 진행 데이터 초기화</strong>에서 현재 근무만 지우거나 도감을 포함한 전체 기록을 2단계 확인 후 즉시 삭제할 수 있습니다. 앱 삭제 또는 브라우저 사이트 데이터 삭제로도 모든 저장 데이터가 영구 제거됩니다. 별도 서버 보관본은 존재하지 않습니다.</p>
+
+    <h2>5. 문의</h2>
+    <p>개인정보 보호 및 앱 이용 관련 문의는 각 스토어 등록 페이지(App Store / Google Play)의 개발자 연락처로 접수할 수 있습니다.</p>
+
+    <section class="en-box" aria-label="English Summary">
+      <h2>English Summary (App Store Connect / Google Play)</h2>
+      <p><strong>Desk 49 (저승창구 49번)</strong> collects <strong>zero personal data</strong>.</p>
+      <ul>
+        <li>No account, no login, no server communication, no analytics, no ads, and no third-party SDKs.</li>
+        <li>Game progress (<code>desk49_save_v1</code>), codex/daily records/guide flags (<code>desk49_meta_v1</code>), and audio/accessibility settings (<code>desk49_settings_v1</code>) are stored strictly on-device via <code>localStorage</code>.</li>
+        <li>When sharing a settlement report PNG on iOS/Android, the generated image is written only to the local device cache and handed directly to the OS share sheet.</li>
+        <li>Users can reset their run or all progress directly in the in-game Settings menu, or permanently delete all data by uninstalling the app or clearing browser site data.</li>
+      </ul>
+    </section>
+
+    <div class="actions">
+      <a class="back-btn" href="./">창구로 돌아가기</a>
+      <span class="foot-note">《저승창구 49번》 · Local-Only Privacy Policy</span>
+    </div>
+  </main>
+</body>
+</html>

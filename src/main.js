@@ -11,7 +11,7 @@ import {
   getAccuracy, getEndingInfo, getBailProgress, interrogateSoul, timeoutRushSoul,
   shouldTriggerInspector, getInspectorEvent, resolveInspectorEvent,
   loadMeta, saveMeta, syncMetaFromState, getMetaBonuses,
-  saveGame, loadGame,
+  saveGame, loadGame, buildShareText, clearSavedRun, clearAllProgress, createInitialMeta,
 } from './engine.js';
 import { DeskAudio } from './audio.js';
 import { DeskRenderer } from './renderer.js';
@@ -99,6 +99,11 @@ let _toastTimer = null;
 let _briefTimer = null;
 let _lastReportUrl = '';
 let _midReportMode = false;
+let _bgmPausedByVis = false;
+let _resetRunArmed = false;
+let _resetAllArmed = false;
+let _resetRunTimer = null;
+let _resetAllTimer = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -419,6 +424,26 @@ function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
     if (soul.rushTimerSec > 0) {
       hideDayBriefing();
       showToast(`긴급 민원! ${soul.rushTimerSec}초 안에 심판 시 +20냥`, 'bad', { belowPlacard: true });
+    }
+    if (!META.seenGuides || typeof META.seenGuides !== 'object') {
+      META.seenGuides = { lurker: false, fakePulse: false };
+    }
+    if (soul.lurkerDemon && !META.seenGuides.lurker) {
+      META.seenGuides.lurker = true;
+      saveMeta(META);
+      $('briefHdr').textContent = '첫 조우 안내 · 잠복 악귀';
+      $('briefTxt').textContent = '잠깐 스치면 정상 얼굴로 숨습니다. 얼굴에 거울을 0.9초 이상 꾹 대거나 [추궁하기]를 누르세요!';
+      $('dayBriefing').classList.add('show');
+      clearTimeout(_briefTimer);
+      _briefTimer = setTimeout(hideDayBriefing, 5500);
+    } else if (soul.fakePulse && !META.seenGuides.fakePulse) {
+      META.seenGuides.fakePulse = true;
+      saveMeta(META);
+      $('briefHdr').textContent = '첫 조우 안내 · 가짜 심박';
+      $('briefTxt').textContent = '청옥 심박인 척 뛰다 0.8초마다 붉게 끊기면 악귀입니다. 얼굴을 확인한 뒤 [지옥행]을 찍으세요!';
+      $('dayBriefing').classList.add('show');
+      clearTimeout(_briefTimer);
+      _briefTimer = setTimeout(hideDayBriefing, 5500);
     }
   }
 }
@@ -754,7 +779,7 @@ $('btnBribeRefuse').onclick = () => {
   }
 };
 
-function startRun({ mode = 'act1', dateKey = null } = {}) {
+function startRun({ mode = 'act1', dateKey = null, skipInitialLoad = false } = {}) {
   audio.unlock();
   META = loadMeta();
   const resolvedKey = mode === 'daily' ? String(dateKey || getTodayDateKey()) : null;
@@ -763,14 +788,16 @@ function startRun({ mode = 'act1', dateKey = null } = {}) {
   saveGame(S);
   closeOverlays();
   renderer.resize();
-  loadCurrentSoulToCanvas({ skipInspector: mode === 'daily' });
-  updateHud();
   $('toast').classList.remove('show');
   if (mode === 'act2' || mode === 'daily') {
     showDayBriefing(getDayConfig(S.day, mode), 3600);
   } else {
     hideDayBriefing();
   }
+  if (!skipInitialLoad) {
+    loadCurrentSoulToCanvas({ skipInspector: mode === 'daily' });
+  }
+  updateHud();
 }
 
 $('btnStartNew').onclick = () => startRun({ mode: 'act1' });
@@ -793,10 +820,10 @@ $('btnContinue').onclick = () => {
   else if (S.phase === 'ending') renderReportCard(false);
   else {
     if (!S.queue.length) startDay(S, S.day);
-    loadCurrentSoulToCanvas();
     if (!(S.day === 1 && S.queueIdx === 0 && (S.mode || 'act1') === 'act1')) {
       showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 3400);
     }
+    loadCurrentSoulToCanvas();
   }
   updateHud();
 };
@@ -806,9 +833,9 @@ $('btnNextDay').onclick = () => {
   startDay(S, S.day + 1);
   saveGame(S);
   closeOverlays();
+  showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 4000);
   loadCurrentSoulToCanvas();
   updateHud();
-  showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 4000);
 };
 
 $('btnOpenMidReport').onclick = () => renderReportCard(true);
@@ -817,15 +844,190 @@ $('btnCloseReport').onclick = () => {
   else closeOverlays();
 };
 
-$('btnDownloadReport').onclick = () => {
+async function copyTextSafe(text) {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* fallback below */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+async function handleSaveReportPng() {
   if (!_lastReportUrl) return;
+  const filename = `desk49_${S.mode || 'act1'}_report_day${S.day}.png`;
+  const shareText = buildShareText(S);
+
+  // 1) Capacitor Native Share + Filesystem bridge (prevents silent no-op on iOS WKWebView)
+  const nativeShare = window.__desk49NativeShare;
+  if (nativeShare && typeof nativeShare.sharePngDataUrl === 'function') {
+    try {
+      await nativeShare.sharePngDataUrl(_lastReportUrl, filename, '저승창구 49번 시말서', shareText);
+      showToast('시말서 공유 창을 열었습니다', 'good');
+      return;
+    } catch {
+      showToast('공유가 취소되었거나 실패했습니다', '');
+      return;
+    }
+  }
+
+  // 2) Web Share API (file sharing on supported mobile browsers)
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+    try {
+      const resp = await fetch(_lastReportUrl);
+      const blob = await resp.blob();
+      const file = new File([blob], filename, { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: '저승창구 49번', files: [file] });
+        showToast('시말서 PNG 공유 완료', 'good');
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      // Fall through to anchor download
+    }
+  }
+
+  // 3) Standard desktop browser fallback
   const a = document.createElement('a');
   a.href = _lastReportUrl;
-  a.download = `desk49_${S.mode || 'act1'}_report_day${S.day}.png`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   showToast('시말서 PNG 저장 완료', 'good');
+}
+
+function flashButtonLabel(btnId, tempLabel, ms = 1800) {
+  const btn = $(btnId);
+  if (!btn) return;
+  if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent || '';
+  btn.textContent = tempLabel;
+  clearTimeout(btn._lblTimer);
+  btn._lblTimer = setTimeout(() => {
+    btn.textContent = btn.dataset.origLabel;
+  }, ms);
+}
+
+async function handleShareText() {
+  const text = buildShareText(S);
+  const nativeShare = window.__desk49NativeShare;
+  if (nativeShare && typeof nativeShare.shareText === 'function') {
+    try {
+      await nativeShare.shareText('저승창구 49번', text);
+      flashButtonLabel('btnShareText', '공유 창 열림!');
+      showToast('결과 텍스트 공유 창을 열었습니다', 'good');
+      return;
+    } catch {
+      // Fallback to clipboard
+    }
+  }
+  const isMobileUa = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  if (isMobileUa && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: '저승창구 49번', text });
+      flashButtonLabel('btnShareText', '공유 완료!');
+      showToast('결과 공유 완료', 'good');
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      // Fallback to clipboard
+    }
+  }
+  const ok = await copyTextSafe(text);
+  flashButtonLabel('btnShareText', ok ? '복사 완료!' : '복사 실패');
+  showToast(ok ? '결과 텍스트 복사 완료!' : '복사에 실패했습니다', ok ? 'good' : 'bad');
+}
+
+function disarmResetButtons() {
+  _resetRunArmed = false;
+  _resetAllArmed = false;
+  clearTimeout(_resetRunTimer);
+  clearTimeout(_resetAllTimer);
+  const bRun = $('btnResetRun');
+  const bAll = $('btnResetAll');
+  if (bRun) {
+    bRun.classList.remove('armed');
+    bRun.textContent = '현재 근무만 초기화';
+  }
+  if (bAll) {
+    bAll.classList.remove('armed');
+    bAll.textContent = '전체 초기화 (도감 포함)';
+  }
+}
+
+function resetRunOnly() {
+  clearSavedRun();
+  S = createInitialState(undefined, META, { mode: 'act1' });
+  _rushRemaining = 0;
+  _rushUid = null;
+  _stampBusy = false;
+  renderer.setSoul(null);
+  $('btnContinue').style.display = 'none';
+  disarmResetButtons();
+  refreshTitleButtons();
+  updateHud();
+  openOverlay('ovTitle');
+  showToast('현재 근무 기록을 초기화했습니다', 'good');
+}
+
+function resetAllData() {
+  clearAllProgress();
+  META = createInitialMeta();
+  S = createInitialState(undefined, META, { mode: 'act1' });
+  _rushRemaining = 0;
+  _rushUid = null;
+  _stampBusy = false;
+  renderer.setSoul(null);
+  $('btnContinue').style.display = 'none';
+  disarmResetButtons();
+  refreshTitleButtons();
+  updateHud();
+  openOverlay('ovTitle');
+  showToast('도감 포함 전체 진행을 초기화했습니다', 'good');
+}
+
+$('btnDownloadReport').onclick = handleSaveReportPng;
+$('btnShareText').onclick = handleShareText;
+
+$('btnResetRun').onclick = () => {
+  if (!_resetRunArmed) {
+    disarmResetButtons();
+    _resetRunArmed = true;
+    const b = $('btnResetRun');
+    b.classList.add('armed');
+    b.textContent = '한 번 더 탭해 근무 초기화';
+    _resetRunTimer = setTimeout(disarmResetButtons, 4000);
+    return;
+  }
+  resetRunOnly();
+};
+
+$('btnResetAll').onclick = () => {
+  if (!_resetAllArmed) {
+    disarmResetButtons();
+    _resetAllArmed = true;
+    const b = $('btnResetAll');
+    b.classList.add('armed');
+    b.textContent = '한 번 더 탭해 전체 삭제';
+    _resetAllTimer = setTimeout(disarmResetButtons, 4000);
+    return;
+  }
+  resetAllData();
 };
 
 $('btnEndless').onclick = () => {
@@ -840,8 +1042,8 @@ $('btnEndless').onclick = () => {
 $('btnCodex').onclick = () => renderCodex();
 $('btnCloseCodex').onclick = () => $('ovCodex').classList.remove('open');
 
-$('btnSettings').onclick = () => openSettingsModal();
-$('btnCloseSettings').onclick = () => $('ovSettings').classList.remove('open');
+$('btnSettings').onclick = () => { disarmResetButtons(); openSettingsModal(); };
+$('btnCloseSettings').onclick = () => { disarmResetButtons(); $('ovSettings').classList.remove('open'); };
 
 $('rngBgm').addEventListener('input', (ev) => {
   const pct = Math.max(0, Math.min(100, Number(ev.target.value) || 0));
@@ -932,6 +1134,33 @@ if (S && S.totalJudged > 0 && S.phase !== 'title') {
   $('btnContinue').textContent = `이어하기 (${S.day}일차 · ${S.nyang.toLocaleString()}냥)`;
 }
 
+// Web/PWA background BGM lifecycle pause & resume (respects mute state)
+function handleAppHidden() {
+  const el = audio.bgmEl;
+  if (!el || el.paused) return;
+  _bgmPausedByVis = true;
+  try { el.pause(); } catch { /* noop */ }
+}
+
+function handleAppVisible() {
+  const el = audio.bgmEl;
+  if (!el || !_bgmPausedByVis || audio.muted) return;
+  _bgmPausedByVis = false;
+  try {
+    const p = el.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch { /* noop */ }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) handleAppHidden();
+    else handleAppVisible();
+  });
+}
+window.addEventListener('pagehide', handleAppHidden);
+window.addEventListener('pageshow', handleAppVisible);
+
 window.addEventListener('resize', () => renderer.resize());
 
 // QA Inspection Hooks
@@ -941,6 +1170,11 @@ window.__desk49 = {
   getSettings: () => ({ ...SETTINGS }),
   openSettings: () => openSettingsModal(),
   refreshTitleButtons,
+  buildShareText: () => buildShareText(S),
+  shareText: handleShareText,
+  isBgmPausedByVis: () => _bgmPausedByVis,
+  resetRunOnly,
+  resetAllData,
   renderer,
   audio,
   whenAssetsReady: () => renderer.whenAssetsReady(),
@@ -957,7 +1191,7 @@ window.__desk49 = {
     return r;
   },
   jumpToLurker: () => {
-    startRun({ mode: 'act2' });
+    startRun({ mode: 'act2', skipInitialLoad: true });
     const idx = S.queue.findIndex((x) => x.lurkerDemon);
     S.queueIdx = idx >= 0 ? idx : 0;
     hideDayBriefing();
@@ -967,7 +1201,7 @@ window.__desk49 = {
     updateHud();
   },
   jumpToFakePulse: () => {
-    startRun({ mode: 'act2' });
+    startRun({ mode: 'act2', skipInitialLoad: true });
     const idx = S.queue.findIndex((x) => x.fakePulse);
     S.queueIdx = idx >= 0 ? idx : 0;
     hideDayBriefing();
@@ -977,7 +1211,7 @@ window.__desk49 = {
     updateHud();
   },
   jumpToAct2Boss: () => {
-    startRun({ mode: 'act2' });
+    startRun({ mode: 'act2', skipInitialLoad: true });
     startDay(S, 7);
     S.queueIdx = S.queue.length - 1;
     hideDayBriefing();
