@@ -189,6 +189,17 @@ export function createInitialState(seed = Date.now() & 0xfffffff, meta = null, o
     bribesCaught: 0,
     doubleCrosses: 0,
     inspectorDone: false,
+    storyFlags: {
+      bribeRefusedByPowerful: false,
+      bribeRefusedName: '',
+      chain1Done: false,
+      day2LivingOutcome: null,
+      day2LivingName: '',
+      chain2Done: false,
+      day4ForgerOutcome: null,
+      day4ForgerName: '',
+      chain3Done: false,
+    },
     metaBonuses,
     endlessUnlocked: false,
     endlessMode: false,
@@ -349,6 +360,26 @@ export function timeoutRushSoul(state) {
     const auditRes = finishDay(state);
     ending = auditRes.ending;
   }
+  if (state.mode === 'daily') {
+    return { ok: true, soul, note: `시간 초과! 긴급 민원 누락 (신뢰도 -1)`, dayFinished, ending };
+  }
+  if (!state.storyFlags) {
+    state.storyFlags = {
+      bribeRefusedByPowerful: false, bribeRefusedName: '', chain1Done: false,
+      day2LivingOutcome: null, day2LivingName: '', chain2Done: false,
+      day4ForgerOutcome: null, day4ForgerName: '', chain3Done: false,
+    };
+  }
+  if (state.day === 2 && soul.kind === 'living' && !state.storyFlags.day2LivingOutcome) {
+    state.storyFlags.day2LivingOutcome = 'failed';
+    state.storyFlags.day2LivingName = soul.surface.name;
+  }
+  if (state.day === 4 && soul.kind === 'forged' && !state.storyFlags.day4ForgerOutcome) {
+    state.storyFlags.day4ForgerOutcome = 'missed';
+    state.storyFlags.day4ForgerName = soul.surface.name;
+  }
+  if (soul.chainId === 'chain1_secretary') state.storyFlags.chain1Done = true;
+  if (soul.chainId === 'chain2_family') state.storyFlags.chain2Done = true;
   return {
     ok: true,
     soul,
@@ -356,6 +387,90 @@ export function timeoutRushSoul(state) {
     dayFinished,
     ending,
   };
+}
+
+export function shouldTriggerDay6Chain(state) {
+  return !!(
+    state
+    && state.mode === 'act1'
+    && state.day === 6
+    && state.queueIdx === 1
+    && state.phase === 'playing'
+    && state.storyFlags
+    && !state.storyFlags.chain3Done
+    && state.storyFlags.day4ForgerOutcome !== null
+  );
+}
+
+export function getDay6ChainEvent(state) {
+  const caught = state?.storyFlags?.day4ForgerOutcome === 'caught';
+  const name = state?.storyFlags?.day4ForgerName || '위조범';
+  if (caught) {
+    return {
+      tier: 'caught',
+      title: '감사관 특별 포상 통지',
+      speech: `4일차에 ${name}의 위조 관인을 잡아낸 덕분에 본청 문서 유출을 막았소. 특별 수당을 지급하겠소!`,
+      choices: [
+        { id: 'chain3_reward', label: '특수 검거 수당 수령 (+70냥 · 감사 위험 -10%)' },
+      ],
+    };
+  }
+  return {
+    tier: 'missed',
+    title: '감사관 문서 누출 추궁',
+    speech: `4일차에 놓친 ${name}의 가짜 통행증이 환생 구역에서 뒤늦게 적발됐소! 창구 책임을 묻겠소.`,
+    choices: [
+      { id: 'chain3_fine', label: '행정 벌금 50냥 납부 (신뢰도 유지)' },
+      { id: 'chain3_warn', label: '경고 처분 수용 (신뢰 인장 -1 · 보석금 보존)' },
+    ],
+  };
+}
+
+export function resolveDay6ChainEvent(state, choiceId) {
+  if (!state.storyFlags) {
+    state.storyFlags = {
+      bribeRefusedByPowerful: false, bribeRefusedName: '', chain1Done: false,
+      day2LivingOutcome: null, day2LivingName: '', chain2Done: false,
+      day4ForgerOutcome: null, day4ForgerName: '', chain3Done: false,
+    };
+  }
+  state.storyFlags.chain3Done = true;
+  let msg = '';
+  let trustDelta = 0;
+  let nyangDelta = 0;
+
+  if (choiceId === 'chain3_reward') {
+    nyangDelta = 70;
+    state.nyang += 70;
+    state.dayStats.integrityEarned += 70;
+    state.auditHeat = Math.max(0, +(state.auditHeat - 0.10).toFixed(3));
+    msg = '특수 검거 포상: +70냥 (감사 위험 -10%)';
+  } else if (choiceId === 'chain3_fine') {
+    const pay = Math.min(state.nyang, 50);
+    state.nyang -= pay;
+    nyangDelta = -pay;
+    state.dayStats.integrityEarned -= pay;
+    msg = `행정 벌금 ${pay}냥 납부 (신뢰 인장 유지)`;
+  } else {
+    trustDelta = -1;
+    state.trust = Math.max(0, state.trust - 1);
+    state.mistakes.unshift({
+      day: state.day,
+      name: '염라 감사관',
+      note: `4일차 위조범(${state.storyFlags.day4ForgerName || '미상'}) 누락 경고 (신뢰도 -1)`,
+      verdict: 'audit',
+      expected: 'hell',
+      isBribeAudit: true,
+    });
+    msg = '감사관 경고 처분! 신뢰 인장 -1';
+  }
+  let ending = null;
+  if (state.trust <= 0) {
+    state.phase = 'ending';
+    state.ending = 'fired';
+    ending = 'fired';
+  }
+  return { ok: true, msg, trustDelta, nyangDelta, ending };
 }
 
 export function shouldTriggerInspector(state) {
@@ -474,7 +589,7 @@ export function startDay(state, dayNum = state.day) {
   state.phase = 'playing';
   state.ending = null;
   const seedOrKey = state.mode === 'daily' ? Number(state.dateKey || getTodayDateKey()) : state.seed;
-  const q = generateDayQueue(state.day, seedOrKey, state.usedSpecialIds, state.mode || 'act1');
+  const q = generateDayQueue(state.day, seedOrKey, state.usedSpecialIds, state.mode || 'act1', state.storyFlags || null);
   state.queue = q;
   state.queueIdx = 0;
   if (state.mode === 'daily') state.dailyLog = [];
@@ -571,6 +686,19 @@ export function decideBribe(state, decision) {
   }
   soul.bribe.decided = 'refuse';
   state.bribesRefused += 1;
+  if ((state.mode || 'act1') === 'act1' && state.day <= 2) {
+    if (!state.storyFlags) {
+      state.storyFlags = {
+        bribeRefusedByPowerful: false, bribeRefusedName: '', chain1Done: false,
+        day2LivingOutcome: null, day2LivingName: '', chain2Done: false,
+        day4ForgerOutcome: null, day4ForgerName: '', chain3Done: false,
+      };
+    }
+    if (!state.storyFlags.bribeRefusedByPowerful) {
+      state.storyFlags.bribeRefusedByPowerful = true;
+      state.storyFlags.bribeRefusedName = soul.surface.name;
+    }
+  }
   return { ok: true, decision: 'refuse', amount: 0, auditHeat: state.auditHeat };
 }
 
@@ -595,6 +723,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
   let doubleBonus = 0;
   let lurkerBonus = 0;
   let fakePulseBonus = 0;
+  let chainBonus = 0;
   let isBossDefeated = false;
   let trustDelta = 0;
   let integrityBonus = 0;
@@ -643,6 +772,19 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       if (soul.bribe.decided === null) {
         soul.bribe.decided = 'refuse';
         state.bribesRefused += 1;
+        if ((state.mode || 'act1') === 'act1' && state.day <= 2) {
+          if (!state.storyFlags) {
+            state.storyFlags = {
+              bribeRefusedByPowerful: false, bribeRefusedName: '', chain1Done: false,
+              day2LivingOutcome: null, day2LivingName: '', chain2Done: false,
+              day4ForgerOutcome: null, day4ForgerName: '', chain3Done: false,
+            };
+          }
+          if (!state.storyFlags.bribeRefusedByPowerful) {
+            state.storyFlags.bribeRefusedByPowerful = true;
+            state.storyFlags.bribeRefusedName = soul.surface.name;
+          }
+        }
       }
       if (scanVerified) {
         integrityBonus = state.day === 5 ? 40 : 20;
@@ -667,6 +809,13 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       doubleBonus = soul.id === 'sp_blood_tyrant_true' ? 100 : (soul.isBoss ? 60 : 35);
       state.dayStats.integrityEarned += doubleBonus;
     }
+    if (soul.chainId === 'chain1_secretary' && verdictId === 'hell') {
+      chainBonus = 30;
+      state.dayStats.integrityEarned += chainBonus;
+    } else if (soul.chainId === 'chain2_family' && state.storyFlags?.day2LivingOutcome === 'saved' && verdictId === 'reincarnate') {
+      chainBonus = 35;
+      state.dayStats.integrityEarned += chainBonus;
+    }
     if (soul.isBoss && verdictId === 'hell') {
       isBossDefeated = true;
       if (soul.id === 'sp_blood_tyrant_true') {
@@ -674,7 +823,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       }
     }
 
-    const extraEarned = integrityBonus + rushBonus + doubleBonus + lurkerBonus + fakePulseBonus;
+    const extraEarned = integrityBonus + rushBonus + doubleBonus + lurkerBonus + fakePulseBonus + chainBonus;
     state.nyang += payDelta + extraEarned;
     state.dayStats.payEarned += payDelta;
 
@@ -685,6 +834,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     if (lurkerBonus > 0) extras.push(`잠복적발 +${lurkerBonus}`);
     if (fakePulseBonus > 0) extras.push(`가짜심박 +${fakePulseBonus}`);
     if (doubleBonus > 0) extras.push(soul.isBoss ? `마왕 이중적발 +${doubleBonus}` : `이중적발 +${doubleBonus}`);
+    if (chainBonus > 0) extras.push(soul.chainId === 'chain2_family' ? `유가족 사례 +${chainBonus}` : `보복 저지 +${chainBonus}`);
     const extraTag = extras.length ? ` (${extras.join(' · ')})` : '';
     note = soul.kind === 'living'
       ? `정답! 산 사람 무사 송환 (+${totalGain}냥)${extraTag}`
@@ -714,6 +864,27 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
 
   if (soul.isSpecial && !state.discoveredIds.includes(soul.id)) {
     state.discoveredIds.push(soul.id);
+  }
+
+  // Record v1.2 branching storyFlags for Chains 1-3 (Act 1)
+  if ((state.mode || 'act1') === 'act1') {
+    if (!state.storyFlags) {
+      state.storyFlags = {
+        bribeRefusedByPowerful: false, bribeRefusedName: '', chain1Done: false,
+        day2LivingOutcome: null, day2LivingName: '', chain2Done: false,
+        day4ForgerOutcome: null, day4ForgerName: '', chain3Done: false,
+      };
+    }
+    if (state.day === 2 && soul.kind === 'living' && !state.storyFlags.day2LivingOutcome) {
+      state.storyFlags.day2LivingOutcome = verdictId === 'return_living' ? 'saved' : 'failed';
+      state.storyFlags.day2LivingName = soul.surface.name;
+    }
+    if (state.day === 4 && soul.kind === 'forged' && !state.storyFlags.day4ForgerOutcome) {
+      state.storyFlags.day4ForgerOutcome = verdictId === 'hell' ? 'caught' : 'missed';
+      state.storyFlags.day4ForgerName = soul.surface.name;
+    }
+    if (soul.chainId === 'chain1_secretary') state.storyFlags.chain1Done = true;
+    if (soul.chainId === 'chain2_family') state.storyFlags.chain2Done = true;
   }
 
   state.totalJudged += 1;
@@ -759,6 +930,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     doubleBonus,
     lurkerBonus,
     fakePulseBonus,
+    chainBonus,
     isBossDefeated,
     trustDelta,
     note,
@@ -972,6 +1144,22 @@ export function enterEndlessMode(state) {
   startDay(state, Math.max(8, state.day + 1));
 }
 
+export function getRunGrade(state) {
+  const endingId = state?.ending || ((state?.trust || 0) <= 0 ? 'fired' : 'permanent');
+  if (endingId === 'act2_master') return 'S+';
+  if (endingId === 'daily_done') return 'D';
+  if (endingId === 'fired') return 'F';
+  if (endingId === 'corrupt') return 'B';
+  if (endingId === 'returned' || endingId === 'promoted') {
+    const acc = getAccuracy(state);
+    if (acc >= 92 && (state?.bribesAccepted || 0) === 0 && (state?.totalWrong || 0) <= 3) {
+      return 'S';
+    }
+    return 'A+';
+  }
+  return 'A';
+}
+
 export function getAccuracy(state) {
   if (!state.totalJudged) return 100;
   return Math.round((state.totalCorrect / state.totalJudged) * 100);
@@ -1005,9 +1193,9 @@ export function buildShareText(state) {
   }
 
   const endInfo = state?.ending
-    ? getEndingInfo(state.ending)
+    ? { ...getEndingInfo(state.ending), grade: getRunGrade(state) }
     : {
-      grade: acc >= 90 ? 'S' : (acc >= 75 ? 'A' : (acc >= 60 ? 'B' : 'C')),
+      grade: acc >= 92 ? 'S' : (acc >= 75 ? 'A' : (acc >= 60 ? 'B' : 'C')),
       title: `${state?.day || 1}일차 근무 중`,
     };
   const modeLabel = mode === 'act2' ? '2막 염라 특별 창구' : '1막 제49번 창구';
@@ -1068,6 +1256,13 @@ export function loadGame() {
     if (typeof parsed.unscannedStamps !== 'number') parsed.unscannedStamps = 0;
     if (typeof parsed.totalInterrogations !== 'number') parsed.totalInterrogations = 0;
     if (typeof parsed.inspectorDone !== 'boolean') parsed.inspectorDone = false;
+    if (!parsed.storyFlags || typeof parsed.storyFlags !== 'object') {
+      parsed.storyFlags = {
+        bribeRefusedByPowerful: false, bribeRefusedName: '', chain1Done: false,
+        day2LivingOutcome: null, day2LivingName: '', chain2Done: false,
+        day4ForgerOutcome: null, day4ForgerName: '', chain3Done: false,
+      };
+    }
     if (!parsed.metaBonuses) parsed.metaBonuses = getMetaBonuses(null);
     return parsed;
   } catch {

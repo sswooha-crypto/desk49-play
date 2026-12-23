@@ -10,6 +10,7 @@ import {
   submitVerdict, buyUpgrade, enterEndlessMode, getMirrorRadius, getMirrorSpiritStats,
   getAccuracy, getEndingInfo, getBailProgress, interrogateSoul, timeoutRushSoul,
   shouldTriggerInspector, getInspectorEvent, resolveInspectorEvent,
+  shouldTriggerDay6Chain, getDay6ChainEvent, resolveDay6ChainEvent,
   loadMeta, saveMeta, syncMetaFromState, getMetaBonuses,
   saveGame, loadGame, buildShareText, clearSavedRun, clearAllProgress, createInitialMeta,
 } from './engine.js';
@@ -124,11 +125,7 @@ const renderer = new DeskRenderer(canvas, {
       soul._fakePulseWarned = true;
       audio.fakePulseGlitch();
       triggerHaptic([16, 18, 16]);
-      showToast('심박이 붉게 끊깁니다! 얼굴을 확인하세요', 'bad', { belowPlacard: true });
       updateHud();
-    } else if (res.lurkerPending && soul && !soul._lurkerHintShown) {
-      soul._lurkerHintShown = true;
-      showToast('얼굴이 미세하게 떨립니다… 0.9초 더 응시하세요!', '', { belowPlacard: true });
     }
   },
   onLurkerFocus: (dt) => {
@@ -139,7 +136,6 @@ const renderer = new DeskRenderer(canvas, {
     if (r.newlyRevealed) {
       audio.lurkerReveal();
       triggerHaptic([20, 20, 40]);
-      showToast('잠복 악귀 발각! 지옥행 도장을 찍으세요!', 'bad', { belowPlacard: true });
       updateHud();
     }
   },
@@ -352,21 +348,24 @@ function openSettingsModal() {
   openOverlay('ovSettings');
 }
 
-function openInspectorModal() {
-  const ev = getInspectorEvent(S);
+function openInspectorModal(kind = 'day5') {
+  const isDay6 = kind === 'day6_chain';
+  const ev = isDay6 ? getDay6ChainEvent(S) : getInspectorEvent(S);
   $('insTitle').textContent = ev.title;
+  if ($('insTag')) $('insTag').textContent = isDay6 ? '6일차 연작' : '5일차 돌발';
   $('insSpeech').textContent = ev.speech;
   const wrap = $('insChoices');
   wrap.replaceChildren();
   for (const ch of ev.choices) {
     const btn = document.createElement('button');
-    btn.className = ch.id === 'reward' || ch.id === 'use_pardon' ? 'btn-primary' : 'btn-secondary';
+    const isGood = ch.id === 'reward' || ch.id === 'use_pardon' || ch.id === 'chain3_reward';
+    btn.className = isGood ? 'btn-primary' : 'btn-secondary';
     btn.style.fontSize = '12.5px';
     btn.style.padding = '10px 12px';
     btn.textContent = ch.label;
     btn.onclick = () => {
-      const res = resolveInspectorEvent(S, ch.id);
-      if (ch.id === 'reward' || ch.id === 'use_pardon') audio.judgeOk();
+      const res = isDay6 ? resolveDay6ChainEvent(S, ch.id) : resolveInspectorEvent(S, ch.id);
+      if (isGood) audio.judgeOk();
       else audio.stampSlam('hell');
       saveGame(S);
       closeOverlays();
@@ -387,7 +386,11 @@ function openInspectorModal() {
 
 function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
   if (!skipInspector && shouldTriggerInspector(S)) {
-    openInspectorModal();
+    openInspectorModal('day5');
+    return;
+  }
+  if (!skipInspector && shouldTriggerDay6Chain(S)) {
+    openInspectorModal('day6_chain');
     return;
   }
   const soul = getCurrentSoul(S);
@@ -652,11 +655,7 @@ function handleInterrogate() {
   }
   renderer.triggerInterrogateReaction(r.isGuilty);
   const soul = getCurrentSoul(S);
-  if (r.lurkerExposed) {
-    showToast('추궁 성공! 잠복 악귀의 본모습이 드러났습니다!', 'bad', { belowPlacard: true });
-  } else if (r.fakePulseExposed) {
-    showToast(`심문(${r.stage}/${r.maxStage}): "${r.question}" · 심박을 대조하세요!`, 'bad', { belowPlacard: true });
-  } else if (!soul?.isTutorial) {
+  if (!soul?.isTutorial) {
     showToast(`심문(${r.stage}/${r.maxStage}): "${r.question}"`, '', { belowPlacard: true });
   }
   saveGame(S);
@@ -1220,7 +1219,15 @@ window.__desk49 = {
     loadCurrentSoulToCanvas({ skipInspector: true });
     updateHud();
   },
-  triggerInspector: () => { S.day = 5; S.inspectorDone = false; S.queueIdx = 2; S.phase = 'playing'; openInspectorModal(); },
+  triggerInspector: () => { S.day = 5; S.inspectorDone = false; S.queueIdx = 2; S.phase = 'playing'; openInspectorModal('day5'); },
+  triggerDay6Chain: (outcome = 'caught', name = '박위조') => {
+    S.mode = 'act1';
+    S.day = 6;
+    S.queueIdx = 1;
+    S.phase = 'playing';
+    S.storyFlags = { ...(S.storyFlags || {}), day4ForgerOutcome: outcome, day4ForgerName: name, chain3Done: false };
+    openInspectorModal('day6_chain');
+  },
   forceRushTimeout: triggerRushTimeout,
   jumpToRush: () => {
     startDay(S, 3);

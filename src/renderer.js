@@ -13,6 +13,38 @@ import { isSoulScanVerified } from './engine.js';
 const FONT_SANS = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 const FONT_SERIF = '"AppleMyungjo", "Batang", "Noto Serif KR", Georgia, serif';
 
+// v1.1 5 Korean folk-horror transformation variants mapped per archetype
+const HORROR_VARIANTS = {
+  student: 'hollow',
+  grandma: 'hollow',
+  merchant: 'slit',
+  youth: 'slit',
+  shaman: 'multieye',
+  gisaeng: 'multieye',
+  scholar: 'mask',
+  officer: 'mask',
+  chef: 'dokkaebi',
+  fisher: 'dokkaebi',
+  monk: 'dokkaebi',
+  noble: 'dokkaebi',
+};
+
+// Calibrated normalized (0..1) eye coordinates & sampled upper-cheek skin hex on final 512x512 portraits
+const PORTRAIT_EYE_MAP = {
+  merchant: { lx: 0.4316, ly: 0.3789, rx: 0.5684, ry: 0.3789, w: 0.0547, h: 0.0234, lidCol: '#ddb490' },
+  scholar:  { lx: 0.4473, ly: 0.4238, rx: 0.5527, ry: 0.4238, w: 0.0488, h: 0.0234, lidCol: '#d9b390' },
+  grandma:  { lx: 0.4336, ly: 0.3867, rx: 0.5625, ry: 0.3867, w: 0.0508, h: 0.0234, lidCol: '#e6c29f' },
+  youth:    { lx: 0.4316, ly: 0.4238, rx: 0.5684, ry: 0.4238, w: 0.0566, h: 0.0273, lidCol: '#ddc8b0' },
+  noble:    { lx: 0.4336, ly: 0.4023, rx: 0.5664, ry: 0.4023, w: 0.0547, h: 0.0254, lidCol: '#e2bd9b' },
+  officer:  { lx: 0.4414, ly: 0.3789, rx: 0.5566, ry: 0.3789, w: 0.0508, h: 0.0234, lidCol: '#daab87' },
+  monk:     { lx: 0.4336, ly: 0.3828, rx: 0.5645, ry: 0.3828, w: 0.0527, h: 0.0234, lidCol: '#dbb090' },
+  chef:     { lx: 0.4355, ly: 0.3828, rx: 0.5625, ry: 0.3828, w: 0.0508, h: 0.0234, lidCol: '#c79b78' },
+  shaman:   { lx: 0.4336, ly: 0.4219, rx: 0.5664, ry: 0.4219, w: 0.0527, h: 0.0254, lidCol: '#d8b395' },
+  fisher:   { lx: 0.4375, ly: 0.3887, rx: 0.5605, ry: 0.3887, w: 0.0488, h: 0.0234, lidCol: '#c48d6c' },
+  student:  { lx: 0.4277, ly: 0.3926, rx: 0.5723, ry: 0.3926, w: 0.0586, h: 0.0273, lidCol: '#e9c1a4' },
+  gisaeng:  { lx: 0.4238, ly: 0.3887, rx: 0.5762, ry: 0.3887, w: 0.0586, h: 0.0234, lidCol: '#dfb694' },
+};
+
 function roundRectPath(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -125,11 +157,25 @@ export class DeskRenderer {
     this.rushRemaining = 0;
     this.interrogateTwitchT = 0;
     this.interrogateGuilty = false;
+    this.interrogateEyeFlashT = 0;
+    this._idPhotoCache = {};
+    this.blinkTimer = 1.9;
+    this.blinkDur = 0.14;
+    this.blinkT = -1;
     this.particles = [];
     this.sonarRings = [];
     this.floatingNotes = [];
     this._lastBellKey = null;
     this.reduceShake = false;
+
+    // Pre-allocated rising ink-bleed wisps for revealed demons inside Upgyeongdae mirror
+    this._inkWisps = Array.from({ length: 6 }, (_, i) => ({
+      ox: (i % 2 === 0 ? -1 : 1) * (0.14 + (i % 3) * 0.065),
+      phase: i * 0.17,
+      spd: 0.24 + (i % 3) * 0.06,
+      r: 3.4 + (i % 2) * 1.8,
+      crimson: i % 2 === 1,
+    }));
 
     this._motes = Array.from({ length: 12 }, (_, i) => ({
       x: (i * 0.083 + 0.08) % 1,
@@ -204,9 +250,20 @@ export class DeskRenderer {
     const cardW = W - cardMargin * 2;
     const cardH = Math.max(126, H - cardY - (compact ? 6 : 10));
 
-    const sealR = Math.max(22, Math.min(34, Math.round(cardH * 0.24)));
-    const sealX = cardX + cardW - sealR - (compact ? 11 : 15);
-    const sealY = cardY + Math.round(cardH * 0.54);
+    const sealR = compact ? 19 : 24;
+    const photoW = compact ? 42 : 54;
+    const photoH = compact ? 46 : 62;
+    const photoRect = {
+      x: cardX + cardW - photoW - (compact ? 10 : 12),
+      y: cardY + 6 + (compact ? 20 : 26) + (compact ? 4 : 6),
+      w: photoW,
+      h: photoH,
+    };
+    const sealX = photoRect.x + Math.round(photoRect.w * 0.48);
+    const sealY = Math.min(
+      cardY + cardH - sealR - (compact ? 18 : 22),
+      photoRect.y + photoRect.h + sealR + (compact ? 2 : 6),
+    );
 
     const faceZone = {
       x: charX + charSize * 0.50,
@@ -223,7 +280,7 @@ export class DeskRenderer {
       W, H, compact, boothBottom, sillY,
       charX, charY, charSize, charBottom,
       cardX, cardY, cardW, cardH,
-      sealX, sealY, sealR,
+      photoRect, sealX, sealY, sealR,
       faceZone, chestZone,
     };
   }
@@ -274,6 +331,9 @@ export class DeskRenderer {
     this.stampAnim = null;
     this.wrongCutin = null;
     this.interrogateTwitchT = 0;
+    this.interrogateEyeFlashT = 0;
+    this.blinkTimer = 1.55 + Math.random() * 1.8;
+    this.blinkT = -1;
     this._lastBellKey = null;
     this.sonarRings = [];
     this.floatingNotes = [];
@@ -290,6 +350,9 @@ export class DeskRenderer {
   triggerInterrogateReaction(isGuilty) {
     this.interrogateTwitchT = 0.50;
     this.interrogateGuilty = !!isGuilty;
+    if (this.soul?.visualAnomaly?.type === 'shadow_glitch') {
+      this.interrogateEyeFlashT = 0.65;
+    }
     if (isGuilty) this.addTrauma(0.24);
   }
 
@@ -493,6 +556,21 @@ export class DeskRenderer {
 
     if (this.hintPulseT > 0) this.hintPulseT = Math.max(0, this.hintPulseT - dt);
     if (this.interrogateTwitchT > 0) this.interrogateTwitchT = Math.max(0, this.interrogateTwitchT - dt);
+    if (this.interrogateEyeFlashT > 0) this.interrogateEyeFlashT = Math.max(0, this.interrogateEyeFlashT - dt);
+
+    // v1.1 Living portrait natural eye-blink cadence (low-cost scalar state)
+    if (this.soul && !this.stampAnim && !this.wrongCutin) {
+      if (this.blinkT >= 0) {
+        this.blinkT += dt;
+        if (this.blinkT >= this.blinkDur) {
+          this.blinkT = -1;
+          this.blinkTimer = 2.0 + Math.random() * 2.5;
+        }
+      } else {
+        this.blinkTimer -= dt;
+        if (this.blinkTimer <= 0) this.blinkT = 0;
+      }
+    }
 
     // Spirit / Fogging simulation (disabled during Day 1 Soul #1 tutorial so beginners aren't rushed!)
     if (this.soul && !this.stampAnim && !this.wrongCutin) {
@@ -739,6 +817,41 @@ export class DeskRenderer {
       ctx.restore();
     }
 
+    // v1.2 Visual Anomaly ④: abnormal silhouette shadow behind booth visitor (visible even before scanning!)
+    if (this.soul?.visualAnomaly?.type === 'shadow_glitch' && !truthMode && !this.wrongCutin) {
+      const shType = this.soul.visualAnomaly.shape || 'horns';
+      const shX = L.faceZone.x + 28;
+      const shY = L.faceZone.y + 8;
+      const shS = L.charSize;
+      ctx.save();
+      ctx.fillStyle = 'rgba(28, 26, 24, 0.30)';
+      ctx.translate(shX, shY);
+      // Slight shadow head + torso blob
+      ctx.beginPath();
+      ctx.ellipse(0, 0, shS * 0.145, shS * 0.18, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      if (shType === 'horns') {
+        ctx.beginPath();
+        ctx.moveTo(-shS * 0.10, -shS * 0.11);
+        ctx.quadraticCurveTo(-shS * 0.19, -shS * 0.25, -shS * 0.12, -shS * 0.31);
+        ctx.quadraticCurveTo(-shS * 0.08, -shS * 0.21, -shS * 0.03, -shS * 0.15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(shS * 0.10, -shS * 0.11);
+        ctx.quadraticCurveTo(shS * 0.21, -shS * 0.24, shS * 0.15, -shS * 0.32);
+        ctx.quadraticCurveTo(shS * 0.08, -shS * 0.21, shS * 0.04, -shS * 0.15);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Crooked second-head silhouette peeking from shoulder shadow
+        ctx.beginPath();
+        ctx.ellipse(shS * 0.16, -shS * 0.06, shS * 0.095, shS * 0.12, 0.38, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // Boss eerie ambient aura pulse behind window
     if (!truthMode && this.soul?.isBoss) {
       const bp = 0.5 + 0.5 * Math.sin(this.time * 3.1);
@@ -833,9 +946,14 @@ export class DeskRenderer {
     const twitchX = (!this.reduceShake && this.interrogateTwitchT > 0 && this.interrogateGuilty)
       ? Math.sin(this.time * 52) * 4 * (this.interrogateTwitchT / 0.5)
       : 0;
-    const bob = Math.sin(this.time * 2.2) * 1.4;
+    // v1.1 Living breathing (0.9px Y-sine + subtle chest expansion), identical across surface/truth for 0px mirror seam
+    const breathPhase = this.time * 2.1;
+    const breathY = this.reduceShake ? 0 : Math.sin(breathPhase) * 0.9;
+    const breathScaleY = this.reduceShake ? 1 : (1 + Math.sin(breathPhase) * 0.0045);
+    const breathScaleX = this.reduceShake ? 1 : (1 - Math.sin(breathPhase) * 0.0022);
+    const bob = breathY;
     const dx = Math.round(L.charX + slideX + twitchX);
-    const dy = Math.round(L.charY + bob);
+    const dy = Math.round(L.charY + breathY);
     const size = L.charSize;
 
     // Interrogation guilty red-ink tension halo (subtle, non-spoiling beyond reaction!)
@@ -854,6 +972,19 @@ export class DeskRenderer {
     const lurkerAlpha = !isLurker ? 1 : (lurkerRevealed ? 1 : (lurkerHold < 0.72 ? 0 : Math.min(1, (lurkerHold - 0.72) / 0.18)));
     const isFakePulse = !!s.fakePulse;
     const fakeGlitchOn = isFakePulse && ((this.time % 0.8) > 0.50);
+    const demonFullyRevealed = truthMode && s.kind === 'demon' && (!isLurker || lurkerAlpha > 0.5);
+
+    // Subtle periodic micro-spasm strictly for revealed demons inside mirror (disabled when reduceShake=true)
+    let spasmX = 0;
+    let spasmY = 0;
+    if (demonFullyRevealed && !this.reduceShake) {
+      const spPhase = this.time % 1.75;
+      if (spPhase > 1.62) {
+        const spEnv = Math.sin(((spPhase - 1.62) / 0.13) * Math.PI);
+        spasmX = (Math.sin(this.time * 67) * 0.95 + Math.sin(this.time * 43) * 0.35) * spEnv;
+        spasmY = Math.cos(this.time * 59) * 0.55 * spEnv;
+      }
+    }
 
     if (truthMode) {
       if (s.kind === 'demon' && (!isLurker || lurkerAlpha > 0)) {
@@ -929,7 +1060,8 @@ export class DeskRenderer {
       }
     }
 
-    const entry = this.assets.chars[s.surface.archetype] || this.assets.chars.merchant;
+    const archKey = s.surface.archetype;
+    const entry = this.assets.chars[archKey] || this.assets.chars.merchant;
     const baseImg = (truthMode && s.kind === 'demon' && !isLurker && entry?.truth) ? entry.truth : entry?.surface;
 
     if (baseImg) {
@@ -937,13 +1069,120 @@ export class DeskRenderer {
       ctx.beginPath();
       ctx.rect(0, 0, L.W, L.sillY + 34);
       ctx.clip();
+
+      // Anchor breathing scale at bottom-center so shoulders stay grounded and mirror seam stays 0px
+      const pivX = dx + size * 0.5;
+      const pivY = dy + size;
+      ctx.translate(pivX + spasmX, pivY + spasmY);
+      ctx.scale(breathScaleX, breathScaleY);
+      ctx.translate(-pivX, -pivY);
+
       ctx.drawImage(baseImg, dx, dy, size, size);
       // v0.7 Lurker progressive truth alpha fade over disguised surface
       if (truthMode && isLurker && lurkerAlpha > 0 && entry?.truth) {
         ctx.globalAlpha = lurkerAlpha;
         ctx.drawImage(entry.truth, dx, dy, size, size);
+        ctx.globalAlpha = 1;
+      }
+
+      // v1.1 Natural eye blink (suppressed on revealed demons inside mirror for uncanny unblinking stare!)
+      const eyeSpec = PORTRAIT_EYE_MAP[archKey];
+      if (eyeSpec && this.blinkT >= 0 && !demonFullyRevealed) {
+        const u = Math.min(1, this.blinkT / this.blinkDur);
+        const closeAmt = Math.sin(u * Math.PI);
+        if (closeAmt > 0.08) {
+          const ew = eyeSpec.w * size;
+          const eh = eyeSpec.h * size;
+          const drawLid = (nx, ny) => {
+            const ex = dx + nx * size;
+            const ey = dy + ny * size;
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(ex, ey, ew * 0.54, eh * 0.58, 0, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.fillStyle = eyeSpec.lidCol;
+            ctx.globalAlpha = Math.min(0.98, 0.45 + closeAmt * 0.58);
+            ctx.fillRect(ex - ew * 0.6, ey - eh * 0.65, ew * 1.2, eh * 1.25 * closeAmt);
+            ctx.restore();
+
+            ctx.save();
+            ctx.strokeStyle = PALETTE.ink;
+            ctx.lineWidth = Math.max(1.2, size * 0.0068);
+            ctx.lineCap = 'round';
+            ctx.globalAlpha = Math.min(0.95, closeAmt * 1.15);
+            const lashY = ey - eh * 0.34 + eh * 0.52 * closeAmt;
+            ctx.beginPath();
+            ctx.moveTo(ex - ew * 0.48, ey - eh * 0.04);
+            ctx.quadraticCurveTo(ex, lashY + eh * 0.24 * closeAmt, ex + ew * 0.48, ey - eh * 0.02);
+            ctx.stroke();
+            ctx.restore();
+          };
+          drawLid(eyeSpec.lx, eyeSpec.ly);
+          drawLid(eyeSpec.rx, eyeSpec.ry);
+        }
+      }
+
+      // v1.2 Visual Anomaly ③ subtle averted gaze cue & ④ brief uncanny eye flash during interrogation
+      if (!truthMode && eyeSpec && !demonFullyRevealed) {
+        const va = s.visualAnomaly;
+        if (va?.type === 'shadow_glitch' && this.interrogateEyeFlashT > 0) {
+          const fa = Math.min(1, this.interrogateEyeFlashT / 0.25);
+          for (const [nx, ny] of [[eyeSpec.lx, eyeSpec.ly], [eyeSpec.rx, eyeSpec.ry]]) {
+            const ex = dx + nx * size;
+            const ey = dy + ny * size;
+            ctx.save();
+            ctx.globalAlpha = fa * 0.92;
+            ctx.fillStyle = PALETTE.ink;
+            ctx.beginPath();
+            ctx.ellipse(ex, ey, eyeSpec.w * size * 0.26, eyeSpec.h * size * 0.34, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = PALETTE.sealRed;
+            ctx.beginPath();
+            ctx.arc(ex, ey, Math.max(1.5, size * 0.008), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (va?.type === 'mirror_flip') {
+          const dir = va.gazeDir || 1;
+          const shiftPx = Math.max(1.8, size * 0.011) * dir;
+          for (const [nx, ny] of [[eyeSpec.lx, eyeSpec.ly], [eyeSpec.rx, eyeSpec.ry]]) {
+            const ex = dx + nx * size;
+            const ey = dy + ny * size;
+            ctx.save();
+            ctx.fillStyle = 'rgba(248, 242, 228, 0.72)';
+            ctx.beginPath();
+            ctx.arc(ex - shiftPx * 0.5, ey, Math.max(1.6, size * 0.009), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = PALETTE.ink;
+            ctx.beginPath();
+            ctx.arc(ex + shiftPx, ey, Math.max(2.0, size * 0.011), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
       }
       ctx.restore();
+
+      // v1.1 Rising dark/crimson ink-bleed wisps around revealed demons inside mirror clip (zero allocations, WCAG-safe)
+      if (demonFullyRevealed) {
+        const fx = L.faceZone.x + slideX;
+        const fy = L.faceZone.y + bob;
+        const motionT = this.reduceShake ? 0.35 : this.time;
+        ctx.save();
+        for (let i = 0; i < this._inkWisps.length; i++) {
+          const wp = this._inkWisps[i];
+          const p = (wp.phase + motionT * wp.spd) % 1;
+          const wx = fx + wp.ox * size + Math.sin(motionT * 2.4 + i * 1.7) * (this.reduceShake ? 0 : 4);
+          const wy = fy + size * 0.08 - p * (size * 0.36);
+          const alpha = Math.sin(p * Math.PI) * (wp.crimson ? 0.34 : 0.40) * lurkerAlpha;
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = wp.crimson ? PALETTE.sealRed : PALETTE.ink;
+          ctx.beginPath();
+          ctx.ellipse(wx, wy, wp.r * (0.7 + p * 0.5), wp.r * (1.25 + p * 0.7), 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     } else {
       ctx.save();
       ctx.fillStyle = PALETTE.mist;
@@ -1031,19 +1270,7 @@ export class DeskRenderer {
       }
       ctx.stroke();
 
-      ctx.font = `900 10px ${FONT_SANS}`;
-      const lbl = fakeGlitchOn ? '위조 심박! (악귀)' : '심박 감지…?';
-      const lw = ctx.measureText(lbl).width + 14;
-      roundRectPath(ctx, -lw / 2, eh / 2 + 4, lw, 17, 4);
-      ctx.fillStyle = fakeGlitchOn ? PALETTE.sealRed : PALETTE.brass;
-      ctx.fill();
-      ctx.strokeStyle = PALETTE.ink;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.hanjiLight;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(lbl, 0, eh / 2 + 13);
+      // v1.2 Zero answer-spoiler pill below fakePulse ECG — crimson broken waveform & audio glitch speak purely!
       ctx.restore();
     }
 
@@ -1159,16 +1386,19 @@ export class DeskRenderer {
       }
       ctx.stroke();
 
-      ctx.font = `800 10px ${FONT_SANS}`;
-      const lbl = `생존 · 수명 +${s.truth.remainYears}년`;
+      // Neutral diegetic BPM readout only (no '생존' spoiler text label)
+      const hCode = String(s.uid || s.id || '0').split('').reduce((a, ch) => a + ch.charCodeAt(0), 0);
+      const bpm = 68 + (hCode % 18);
+      ctx.font = `800 9.5px ${FONT_SANS}`;
+      const lbl = `${bpm} BPM`;
       const lw = ctx.measureText(lbl).width + 12;
       roundRectPath(ctx, -lw / 2, eh / 2 + 4, lw, 16, 4);
-      ctx.fillStyle = PALETTE.jade;
+      ctx.fillStyle = 'rgba(28, 26, 24, 0.85)';
       ctx.fill();
-      ctx.strokeStyle = PALETTE.ink;
+      ctx.strokeStyle = PALETTE.jade;
       ctx.lineWidth = 1.2;
       ctx.stroke();
-      ctx.fillStyle = PALETTE.hanjiLight;
+      ctx.fillStyle = '#7de0d2';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(lbl, 0, eh / 2 + 12.5);
@@ -1249,6 +1479,138 @@ export class DeskRenderer {
     lines.forEach((ln, idx) => {
       ctx.fillText(ln, textX, by + 13 + idx * 14);
     });
+    ctx.restore();
+  }
+
+  _getIdPhotoCanvas(arch) {
+    if (this._idPhotoCache[arch]) return this._idPhotoCache[arch];
+    const img = this.assets.chars[arch]?.surface || this.assets.chars.merchant?.surface;
+    if (!img) return null;
+    const oc = document.createElement('canvas');
+    oc.width = 96;
+    oc.height = 112;
+    const octx = oc.getContext('2d');
+    octx.fillStyle = PALETTE.hanjiShade;
+    octx.fillRect(0, 0, 96, 112);
+    // Upper-bust crop centered on face
+    octx.drawImage(img, 112, 52, 288, 336, 0, 0, 96, 112);
+    const id = octx.getImageData(0, 0, 96, 112);
+    const d = id.data;
+    // Map luminance to warm Hanji-ink woodblock monochrome (#1C1A18 -> #EFE5CE)
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 24) {
+        d[i] = 223; d[i + 1] = 207; d[i + 2] = 175; d[i + 3] = 255;
+        continue;
+      }
+      const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+      const c = Math.max(0, Math.min(1, (lum - 0.5) * 1.18 + 0.5));
+      d[i] = Math.round(28 + c * (239 - 28));
+      d[i + 1] = Math.round(26 + c * (229 - 26));
+      d[i + 2] = Math.round(24 + c * (206 - 24));
+      d[i + 3] = 255;
+    }
+    octx.putImageData(id, 0, 0);
+    this._idPhotoCache[arch] = oc;
+    return oc;
+  }
+
+  _drawPassIdPhoto(ctx, L, s) {
+    const pr = L.photoRect;
+    if (!pr) return;
+    const va = s.visualAnomaly;
+    const photoArch = (va?.type === 'photo_swap' && va.photoArchetype) ? va.photoArchetype : s.surface.archetype;
+    const photoCanvas = this._getIdPhotoCanvas(photoArch);
+
+    ctx.save();
+    // Subtle aged paper mount & corner clips
+    ctx.fillStyle = PALETTE.hanjiLight;
+    roundRectPath(ctx, pr.x - 2, pr.y - 2, pr.w + 4, pr.h + 4, 2);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    if (photoCanvas) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pr.x, pr.y, pr.w, pr.h);
+      ctx.clip();
+      if (va?.type === 'mirror_flip') {
+        ctx.translate(pr.x + pr.w, pr.y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(photoCanvas, 0, 0, pr.w, pr.h);
+      } else {
+        ctx.drawImage(photoCanvas, pr.x, pr.y, pr.w, pr.h);
+      }
+
+      // v1.2 Visual Anomaly ② (glasses / scar_left / mole_right) & ③ (temple_scar) drawn on photo only
+      if (va?.type === 'mark_mismatch') {
+        const es = PORTRAIT_EYE_MAP[photoArch];
+        const mapX = (nx) => pr.x + ((nx * 512 - 112) / 288) * pr.w;
+        const mapY = (ny) => pr.y + ((ny * 512 - 52) / 336) * pr.h;
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.fillStyle = PALETTE.ink;
+        if (va.mark === 'glasses') {
+          const lx = es ? mapX(es.lx) : pr.x + pr.w * 0.36;
+          const ly = es ? mapY(es.ly) : pr.y + pr.h * 0.455;
+          const rx = es ? mapX(es.rx) : pr.x + pr.w * 0.64;
+          const ry = es ? mapY(es.ry) : ly;
+          const r = pr.w * 0.132;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(lx, ly, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(rx, ry, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(lx + r, ly);
+          ctx.lineTo(rx - r, ry);
+          ctx.stroke();
+        } else if (va.mark === 'scar_left') {
+          ctx.lineWidth = 2.0;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(pr.x + pr.w * 0.25, pr.y + pr.h * 0.48);
+          ctx.lineTo(pr.x + pr.w * 0.38, pr.y + pr.h * 0.66);
+          ctx.stroke();
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(pr.x + pr.w * 0.28, pr.y + pr.h * 0.56);
+          ctx.lineTo(pr.x + pr.w * 0.35, pr.y + pr.h * 0.54);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(pr.x + pr.w * 0.67, pr.y + pr.h * 0.57, Math.max(2.1, pr.w * 0.044), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (va?.type === 'mirror_flip') {
+        // Distinct right-temple dark scar on flipped ID photo (absent on visitor)
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pr.x + pr.w * 0.68, pr.y + pr.h * 0.36);
+        ctx.lineTo(pr.x + pr.w * 0.78, pr.y + pr.h * 0.52);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Corner mount ticks
+    ctx.strokeStyle = PALETTE.woodBorder;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(pr.x - 1, pr.y + 6); ctx.lineTo(pr.x - 1, pr.y - 1); ctx.lineTo(pr.x + 6, pr.y - 1);
+    ctx.moveTo(pr.x + pr.w - 6, pr.y - 1); ctx.lineTo(pr.x + pr.w + 1, pr.y - 1); ctx.lineTo(pr.x + pr.w + 1, pr.y + 6);
+    ctx.stroke();
+
+    // Small muted stamp corner indicating official pass photo
+    ctx.strokeStyle = 'rgba(184, 50, 42, 0.52)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(pr.x + pr.w - 5, pr.y + pr.h - 5, 7, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -1345,9 +1707,12 @@ export class DeskRenderer {
     ctx.fillText(hdrRight, cardX + cardW - 14, cardY + 6 + hdrH / 2 + 0.5);
 
     const tx = cardX + 14;
-    const textMaxW = cardW - sealR * 2 - (compact ? 42 : 48);
+    const textMaxW = (L.photoRect ? L.photoRect.x : (cardX + cardW - sealR * 2 - 28)) - tx - 8;
     const bodyTop = hdrBottom + (compact ? 9 : 16);
     const rowGap = compact ? 23 : 33;
+
+    // Draw offscreen Hanji-ink monochrome pass ID photo (zero extra image bytes!)
+    this._drawPassIdPhoto(ctx, L, s);
 
     const drawFieldRule = (ry) => {
       ctx.save();
@@ -1355,7 +1720,7 @@ export class DeskRenderer {
       ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.moveTo(tx, ry);
-      ctx.lineTo(tx + textMaxW + 6, ry);
+      ctx.lineTo(tx + textMaxW + 4, ry);
       ctx.stroke();
       ctx.restore();
     };
@@ -1367,14 +1732,14 @@ export class DeskRenderer {
     ctx.fillText('성명', tx, bodyTop + 2);
     ctx.fillStyle = PALETTE.ink;
     const nameTxt = `${s.surface.name} (${s.surface.age}세)`;
-    const nameMaxW = cardW - 60;
-    let nameFs = compact ? 14.5 : 18.5;
-    while (nameFs > 11.5) {
+    const nameMaxW = Math.max(88, textMaxW - 34);
+    let nameFs = compact ? 14 : 17.5;
+    while (nameFs > 11) {
       ctx.font = `900 ${nameFs}px ${FONT_SERIF}`;
       if (ctx.measureText(nameTxt).width <= nameMaxW) break;
       nameFs -= 0.5;
     }
-    ctx.fillText(nameTxt, tx + 34, bodyTop - 2);
+    ctx.fillText(nameTxt, tx + 34, bodyTop - 1);
     drawFieldRule(bodyTop + (compact ? 18 : 24));
 
     const yDate = bodyTop + rowGap;
@@ -1384,8 +1749,16 @@ export class DeskRenderer {
     ctx.font = `800 ${compact ? 12.5 : 14.5}px ${FONT_SANS}`;
 
     if (truthMode && s.kind === 'living') {
+      // Diegetic celadon mist blanking the date (no shouting spoiler word!)
+      const mp = 0.45 + 0.35 * Math.sin(this.time * 6.2);
+      ctx.save();
+      ctx.fillStyle = `rgba(42, 111, 104, ${mp.toFixed(2)})`;
+      roundRectPath(ctx, tx + 32, yDate + 1, 86, compact ? 13 : 16, 3);
+      ctx.fill();
+      ctx.restore();
       ctx.fillStyle = PALETTE.jade;
-      ctx.fillText('생존 중! (명부 오발송)', tx + 34, yDate);
+      ctx.font = `800 ${compact ? 11 : 12.5}px ${FONT_SERIF}`;
+      ctx.fillText('공란 · — —', tx + 36, yDate + 1);
     } else if (truthMode && s.truth.sealForged) {
       ctx.fillStyle = PALETTE.woodBorder;
       ctx.fillText(s.surface.deathDate, tx + 34, yDate);
@@ -1397,8 +1770,9 @@ export class DeskRenderer {
       ctx.lineTo(tx + 36 + dw, yDate + 7);
       ctx.stroke();
       ctx.fillStyle = PALETTE.sealRed;
-      ctx.font = `900 ${compact ? 9 : 11}px ${FONT_SANS}`;
-      ctx.fillText(`변조! ${s.truth.trueDate}`, tx + 34, yDate + (compact ? 13 : 16));
+      ctx.font = `900 ${compact ? 9.5 : 11}px ${FONT_SANS}`;
+      const rawDate = String(s.truth.trueDate || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+      ctx.fillText(rawDate, tx + 34, yDate + (compact ? 13 : 16));
     } else {
       ctx.fillStyle = PALETTE.ink;
       ctx.fillText(s.surface.deathDate, tx + 34, yDate);
@@ -1431,11 +1805,16 @@ export class DeskRenderer {
     ctx.font = `800 ${compact ? 9 : 10}px ${FONT_SANS}`;
     for (const z of zones) {
       const done = !!s.scan[z.key];
-      const isLurkerPending = z.key === 'face' && !!s.lurkerDemon && !s.scan.lurkerRevealed;
-      const isAnom = (z.key === 'face' && s.kind === 'demon' && !isLurkerPending)
-        || (z.key === 'chest' && (s.kind === 'living' || !!s.fakePulse))
-        || (z.key === 'seal' && s.truth.sealForged);
-      const fillCol = done ? (isLurkerPending ? PALETTE.brass : (isAnom ? PALETTE.sealRed : PALETTE.jade)) : 'transparent';
+      let fillCol = 'transparent';
+      if (done) {
+        if (s.isTutorial) {
+          const isAnom = z.key === 'face' && s.kind === 'demon';
+          fillCol = isAnom ? PALETTE.sealRed : PALETTE.jade;
+        } else {
+          // Neutral bronze/ink check indicator — zero spoiler color leak!
+          fillCol = PALETTE.brass;
+        }
+      }
       ctx.beginPath();
       ctx.arc(zx + 4, dotY, 3.8, 0, Math.PI * 2);
       ctx.fillStyle = fillCol;
@@ -1444,9 +1823,9 @@ export class DeskRenderer {
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      ctx.fillStyle = done ? fillCol : PALETTE.woodBorder;
+      ctx.fillStyle = done ? PALETTE.ink : PALETTE.woodBorder;
       ctx.textAlign = 'left';
-      ctx.fillText(isLurkerPending && done ? '얼굴…' : z.label, zx + 10, dotY + 0.5);
+      ctx.fillText(z.label, zx + 10, dotY + 0.5);
       zx += compact ? 40 : 46;
     }
 
@@ -1469,13 +1848,11 @@ export class DeskRenderer {
       ctx.textAlign = 'right';
       ctx.font = `700 9.5px ${FONT_SANS}`;
       ctx.fillStyle = scannedCount === 1 ? PALETTE.jade : PALETTE.woodBorder;
-      const hintTxt = s.lurkerDemon && s.scan.face && !s.scan.lurkerRevealed
-        ? '얼굴에 0.9초 집중 응시!'
-        : (scannedCount === 1
-          ? '1곳 더 확인 시 감식 ×1.25'
-          : (this.mode === 'daily'
-            ? '오늘의 고정 시드 · 거울로 확인'
-            : `목표 ${(this.bailTarget || BAIL_TARGET).toLocaleString()}냥 · 거울로 확인`));
+      const hintTxt = scannedCount === 1
+        ? '1곳 더 확인 시 감식 ×1.25'
+        : (this.mode === 'daily'
+          ? '오늘의 시드 · 사진·거울 대조'
+          : '증명사진·거울 대조');
       ctx.fillText(hintTxt, cardX + cardW - 14, dotY + 0.5);
     }
 
@@ -1514,28 +1891,11 @@ export class DeskRenderer {
       ctx.moveTo(sealR * 0.74, -sealR * 0.74);
       ctx.lineTo(-sealR * 0.74, sealR * 0.74);
       ctx.stroke();
-
-      ctx.rotate(0.12);
-      ctx.fillStyle = PALETTE.sealRed;
-      roundRectPath(ctx, -34, sealR - 5, 68, 18, 3);
+      // Subtle ink blot smear around crack (no answer spoiler badge!)
+      ctx.fillStyle = 'rgba(28, 26, 24, 0.32)';
+      ctx.beginPath();
+      ctx.arc(-sealR * 0.35, sealR * 0.25, 3.6, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = PALETTE.ink;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.hanjiLight;
-      ctx.font = `900 10px ${FONT_SANS}`;
-      ctx.fillText('위조 균열!', 0, sealR + 4.5);
-    } else if (truthMode && s.kind === 'normal') {
-      ctx.rotate(0.12);
-      ctx.fillStyle = PALETTE.jade;
-      roundRectPath(ctx, -30, sealR - 5, 60, 18, 3);
-      ctx.fill();
-      ctx.strokeStyle = PALETTE.ink;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.hanjiLight;
-      ctx.font = `900 10px ${FONT_SANS}`;
-      ctx.fillText('정상 확인', 0, sealR + 4.5);
     }
     ctx.restore();
 
@@ -1562,10 +1922,8 @@ export class DeskRenderer {
     const isFakePulse = !!this.soul.fakePulse;
     const fakeGlitchOn = isFakePulse && ((this.time % 0.8) > 0.50);
     const hiddenDemon = isLurker && !lurkerRevealed && lurkerHold < 0.72;
-    const tint = (this.soul.kind === 'demon' && !hiddenDemon && (!isFakePulse || fakeGlitchOn || my <= this.layout.boothBottom * 0.65)) || this.soul.truth.sealForged
-      ? 'rgba(184, 50, 42, 0.10)'
-      : (this.soul.kind === 'living' || (isFakePulse && !fakeGlitchOn) ? 'rgba(42, 111, 104, 0.12)' : 'rgba(248, 242, 228, 0.08)');
-    ctx.fillStyle = tint;
+    // v1.2 Neutral warm glass tint (no red/jade color spoiler inside mirror)
+    ctx.fillStyle = 'rgba(239, 229, 206, 0.06)';
     ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
 
     // Subtle mist condensation creeping inward when mirror spirit drops below 45%
@@ -1627,60 +1985,32 @@ export class DeskRenderer {
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    // v0.7 Lurker focus progress arc around mirror rim
+    // v1.2 Lurker focus neutral bronze resonance ring (NO red spoiler shift, NO text chip!)
     if (isLurker && !lurkerRevealed && lurkerHold > 0.02) {
       const fp = Math.min(1, lurkerHold / 0.9);
-      ctx.strokeStyle = fp >= 0.7 ? PALETTE.sealRed : PALETTE.jade;
-      ctx.lineWidth = 6.2;
+      ctx.save();
+      ctx.strokeStyle = PALETTE.brass;
+      ctx.lineWidth = 4.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(0, 0, mr + 8, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * fp);
       ctx.stroke();
+      ctx.globalAlpha = 0.45 + 0.35 * Math.sin(this.time * 9);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, mr + 13, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * fp);
+      ctx.stroke();
+      ctx.restore();
     }
 
-    let chipTag = null;
-    let chipCol = PALETTE.sealRed;
-    if (isLurker && !lurkerRevealed && lurkerHold > 0.05) {
-      chipTag = '집중 응시 중…';
-      chipCol = lurkerHold >= 0.65 ? PALETTE.sealRed : PALETTE.brass;
-    } else if (isFakePulse && this.soul.scan.chest && !this.soul.scan.face) {
-      chipTag = '위조 심박! (얼굴 확인)';
-      chipCol = PALETTE.sealRed;
-    } else if (this.soul.scan.anomalyFound) {
-      if (this.soul.kind === 'living') {
-        chipTag = `심박 감지! +${this.soul.truth.remainYears}년`;
-        chipCol = PALETTE.jade;
-      } else if (this.soul.id === 'sp_blood_tyrant_true') {
-        if (this.soul.scan.face && this.soul.scan.seal) {
-          chipTag = '진체 이중 적발!';
-        } else if (my > this.layout.boothBottom) {
-          chipTag = '위조 관인! (얼굴 집중)';
-        } else {
-          chipTag = '마왕 진체 발각! (관인도 확인)';
-        }
-      } else if (this.soul.doubleForged) {
-        if (this.soul.scan.face && this.soul.scan.seal) {
-          chipTag = '이중 위조 적발!';
-        } else if (my > this.layout.boothBottom) {
-          chipTag = '위조 관인! (얼굴도 확인)';
-        } else {
-          chipTag = '위장 악귀! (관인도 확인)';
-        }
-      } else if (isLurker) {
-        chipTag = '잠복 악귀 발각!';
-      } else if (isFakePulse) {
-        chipTag = '가짜 심박 악귀!';
-      } else {
-        chipTag = this.soul.kind === 'demon' ? '위장 악귀!' : '위조 관인!';
-      }
-    }
-
-    if (chipTag) {
+    // v1.2 Spoiler answer chips removed for ALL souls except Day 1 Soul #1 tutorial!
+    if (this.soul.isTutorial && this.soul.scan.anomalyFound) {
+      const chipTag = '악귀 발각!';
       ctx.font = `900 10.5px ${FONT_SANS}`;
       const tw = ctx.measureText(chipTag).width + 16;
       const chipY = my < 150 ? (mr + 12) : (-mr - 28);
       roundRectPath(ctx, -tw / 2, chipY, tw, 20, 4);
-      ctx.fillStyle = chipCol;
+      ctx.fillStyle = PALETTE.sealRed;
       ctx.fill();
       ctx.strokeStyle = PALETTE.ink;
       ctx.lineWidth = 2;

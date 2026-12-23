@@ -62,8 +62,8 @@ export const DAY_EDICTS = [
     daysLeft: 6,
     quota: 5,
     title: '관인 위조 경보',
-    shortRule: '얼굴↔나이 불일치·관인 균열 · 추궁 활용',
-    briefing: '사망일은 다 오늘로 적혀 있다. 얼굴과 나이가 안 맞거나 말이 꼬이면 거울로 관인부터 비춰라.',
+    shortRule: '증명사진 대조 · 관인 균열 · 추궁 활용',
+    briefing: '사망일은 다 오늘로 적혀 있다. 통행증 증명사진과 얼굴이 다르거나 말이 꼬이면 거울부터 비춰라.',
     auditBase: 0.10,
     bribeRate: 0.35,
     weights: { normal: 0.24, demon: 0.34, forged: 0.24, living: 0.18 },
@@ -724,28 +724,72 @@ function pickGivenName(rng, archetype) {
   return pick(rng, GIVEN_NAMES_BY_BUCKET[bucket] || GIVEN_NAMES_BY_BUCKET.M_mid);
 }
 
+const PHOTO_SWAP_NEIGHBORS = {
+  merchant: ['officer', 'chef'],
+  officer: ['merchant', 'scholar'],
+  scholar: ['fisher', 'monk'],
+  fisher: ['scholar', 'chef'],
+  chef: ['merchant', 'fisher'],
+  monk: ['scholar', 'officer'],
+  youth: ['chef', 'merchant'],
+  noble: ['gisaeng', 'shaman'],
+  gisaeng: ['noble', 'student'],
+  student: ['gisaeng', 'noble'],
+  shaman: ['grandma', 'noble'],
+  grandma: ['shaman', 'noble'],
+};
+
 function buildVisualAnomalyFor(rng, archetype, defaultCause, fallbackAge) {
-  if (SENIOR_ARCHETYPES.has(archetype)) {
-    const age = 21 + Math.floor(rng() * 8);
+  const [minA, maxA] = ARCHETYPE_AGE_RANGE[archetype] || [25, 65];
+  const age = Number.isFinite(fallbackAge) ? fallbackAge : (minA + Math.floor(rng() * (maxA - minA + 1)));
+  const roll = rng();
+  if (roll < 0.28) {
+    const pool = PHOTO_SWAP_NEIGHBORS[archetype] || ['merchant'];
+    const photoArchetype = pick(rng, pool);
     return {
       age,
       cause: defaultCause,
-      visualAnomaly: { type: 'age_face_mismatch', hint: `서류 ${age}세 ↔ 노인 얼굴` },
+      visualAnomaly: {
+        type: 'photo_swap',
+        photoArchetype,
+        hint: '통행증 증명사진과 창구 얼굴이 다름',
+      },
     };
   }
-  if (YOUNG_ARCHETYPES.has(archetype)) {
-    const age = 79 + Math.floor(rng() * 10);
+  if (roll < 0.56) {
+    const mark = pick(rng, ['glasses', 'scar_left', 'mole_right']);
     return {
       age,
       cause: defaultCause,
-      visualAnomaly: { type: 'age_face_mismatch', hint: `서류 ${age}세 ↔ 청년 얼굴` },
+      visualAnomaly: {
+        type: 'mark_mismatch',
+        mark,
+        hint: mark === 'glasses'
+          ? '증명사진엔 안경이 있는데 창구 얼굴엔 없음'
+          : (mark === 'scar_left' ? '증명사진엔 왼쪽 흉터가 있음' : '증명사진엔 짙은 점이 있음'),
+      },
     };
   }
-  const age = 22 + Math.floor(rng() * 7);
+  if (roll < 0.80) {
+    return {
+      age,
+      cause: defaultCause,
+      visualAnomaly: {
+        type: 'mirror_flip',
+        gazeDir: rng() < 0.5 ? -1 : 1,
+        mark: 'temple_scar',
+        hint: '증명사진 좌우 반전 및 시선 어긋남',
+      },
+    };
+  }
   return {
     age,
-    cause: '향년 87세 자연 노환',
-    visualAnomaly: { type: 'age_cause_mismatch', hint: `${age}세인데 사인이 87세 노환` },
+    cause: defaultCause,
+    visualAnomaly: {
+      type: 'shadow_glitch',
+      shape: rng() < 0.5 ? 'horns' : 'twin_head',
+      hint: '창구 뒤 그림자 기형·추궁 시 눈동자 변형',
+    },
   };
 }
 const NORMAL_CAUSES = ['가족 곁에서 평온한 노환', '오래된 지병으로 영면', '봉사 후 퇴근길 사고', '수명 만료 정상 인도'];
@@ -781,9 +825,23 @@ const FORGED_INTERROGATE = [
   { question: '사망 날짜가 이상하지 않습니까?', reply: '오늘이 맞습니다! 아니… 아, 서기 실수라니까요!' },
 ];
 const MISMATCH_INTERROGATE = [
-  { question: '통행증 나이와 겉모습이 영 다른데, 해명해 보시오.', reply: '어… 요즘 화장을 좀 진하게 해서요! 늙어 보이는 건 조명 탓입니다!' },
-  { question: '적힌 사인과 나이가 전혀 맞지 않소.', reply: '서류가 원래 좀 엉성하잖아요. 눈감고 찍으면 둘 다 편하죠.' },
+  { question: '통행증 사진과 겉모습이 영 다른데, 해명해 보시오.', reply: '어… 요즘 화장을 좀 진하게 해서요! 딴사람처럼 보이는 건 조명 탓입니다!' },
+  { question: '적힌 사인과 사진 상태가 전혀 맞지 않소.', reply: '서류가 원래 좀 엉성하잖아요. 눈감고 찍으면 둘 다 편하죠.' },
 ];
+const VISUAL_ANOMALY_INTERROGATE = {
+  photo_swap: [
+    { question: '통행증 증명사진이 창구 앞 얼굴과 딴판이오.', reply: '사진관에서 보정을 과하게 넣었나 보죠! 빨리 찍고 넘기시오.' },
+  ],
+  mark_mismatch: [
+    { question: '증명사진 속 안경과 흉터가 왜 안 보이오?', reply: '저승 오는 길에 안경이 부러지고 흉터도… 아무튼 아물었소!' },
+  ],
+  mirror_flip: [
+    { question: '사진과 흉터 방향이 반대고, 왜 자꾸 눈을 피하시오?', reply: '사진기가 좌우를 뒤집어 찍었겠지! 내 눈깔까지 감시할 셈이오?' },
+  ],
+  shadow_glitch: [
+    { question: '뒤쪽 창호지 그림자 모양이 사람 것이 아닌데?', reply: '등불 각도가 삐딱해서 그런 거요… 쓸데없는 데 눈길 두지 마라.' },
+  ],
+};
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -817,12 +875,93 @@ export function getExpectedVerdict(kind) {
 }
 
 function fallbackInterrogate(kind, visualAnomaly, seqId) {
+  if (visualAnomaly && VISUAL_ANOMALY_INTERROGATE[visualAnomaly.type]) {
+    const vp = VISUAL_ANOMALY_INTERROGATE[visualAnomaly.type];
+    return vp[hashString(seqId) % vp.length];
+  }
   const pool = visualAnomaly
     ? MISMATCH_INTERROGATE
     : (kind === 'normal' ? NORMAL_INTERROGATE
       : (kind === 'living' ? LIVING_INTERROGATE
         : (kind === 'demon' ? DEMON_INTERROGATE : FORGED_INTERROGATE)));
   return pool[hashString(seqId) % pool.length];
+}
+
+export function buildChainSoul(chainKey, storyFlags = {}, day = 3) {
+  if (chainKey === 'chain1_secretary') {
+    const bossName = storyFlags?.bribeRefusedName || '그 어르신';
+    return normalizeSoul({
+      id: 'chain_vengeful_secretary',
+      chainId: 'chain1_secretary',
+      isSpecial: false,
+      kind: 'forged',
+      archetype: 'officer',
+      robeCol: '#3d3935',
+      accentCol: '#B8322A',
+      name: '권비서',
+      age: 42,
+      deathDate: SURFACE_TODAY,
+      cause: '본부 직속 특송 민원 처리 중 순직',
+      speech: `어제 ${bossName} 청탁을 매몰차게 거절하셨더군요? 제 서류는 토 달지 마시죠.`,
+      interrogate: {
+        question: '어제 그분 보복으로 밀고 들어온 위조 통행증 아니오?',
+        reply: '하! 시골 창구 직원이 겁이 없구려. 내일 당장 인사과에 이름 올릴 줄 아시오!',
+      },
+      visualAnomaly: {
+        type: 'mark_mismatch',
+        mark: 'glasses',
+        hint: '증명사진엔 안경이 있는데 창구 얼굴엔 없음',
+      },
+      hiddenCrime: '보복성 특송 위조 통행증',
+      remainYears: 0,
+      sealForged: true,
+      heartBeat: false,
+      trueDate: '2026.12.11 (위조)',
+      bribe: null,
+      revealTag: '관인 위조! (보복성 특송 비서)',
+      mistakeNote: `권력자 비서 권비서의 보복성 위조 서류에 속아 징계 기록이 남았습니다.`,
+    }, `d${day}_chain1`, day);
+  }
+  if (chainKey === 'chain2_family') {
+    const saved = storyFlags?.day2LivingOutcome === 'saved';
+    const targetName = storyFlags?.day2LivingName || '가족';
+    const surname = targetName.slice(0, 1) || '김';
+    return normalizeSoul({
+      id: saved ? 'chain_day2_family_saved' : 'chain_day2_family_failed',
+      chainId: 'chain2_family',
+      isSpecial: false,
+      kind: 'normal',
+      archetype: 'grandma',
+      robeCol: '#4d4a46',
+      accentCol: saved ? '#2A6F68' : '#6E5A44',
+      name: `${surname}옥분`,
+      age: 74,
+      deathDate: SURFACE_TODAY,
+      cause: '가족 곁에서 평온한 노환',
+      speech: saved
+        ? `선생님, 지난번 우리 ${targetName} 숨 붙은 걸 알아봐 주셔서 정말 고마워요.`
+        : `그날 ${targetName} 심장을 한 번만 더 들어 주셨으면… 원망 안 하려 해도 서럽네요.`,
+      interrogate: saved
+        ? {
+          question: '혹시 서류에 걸리는 구석이 있으십니까?',
+          reply: '아뇨, 아이가 깨어난 얼굴 보고 눈 감아서 여한이 없어요. 노잣돈도 조금 남겼소.',
+        }
+        : {
+          question: '서류는 청정합니다만… 마음이 무거우신 듯합니다.',
+          reply: '제 잘못은 없지요. 그저 억울한 사람 두 번 놓치지 마세요, 나리.',
+        },
+      visualAnomaly: null,
+      hiddenCrime: '',
+      remainYears: 0,
+      sealForged: false,
+      heartBeat: false,
+      trueDate: SURFACE_TODAY,
+      bribe: null,
+      revealTag: '청정 영혼 · 이상 없음',
+      mistakeNote: `유가족 ${surname}옥분(74)에게까지 잘못 도장을 찍었습니다.`,
+    }, `d${day}_chain2`, day);
+  }
+  return null;
 }
 
 function normalizeSoul(raw, seqId, day) {
@@ -837,6 +976,7 @@ function normalizeSoul(raw, seqId, day) {
   return {
     uid: seqId,
     id: raw.id,
+    chainId: raw.chainId || null,
     isSpecial: !!raw.isSpecial,
     isTutorial: !!raw.isTutorial,
     isBoss: !!raw.isBoss,
@@ -932,13 +1072,15 @@ function makeProceduralSoul(rng, kind, day, seqId) {
     cause = pick(rng, DEMON_CAUSES);
     speech = pick(rng, DEMON_SPEECH);
     hiddenCrime = pick(rng, DEMON_CRIMES);
-    if (day >= 2 && rng() < 0.40) {
+    if (day >= 2 && rng() < 0.45) {
       const anom = buildVisualAnomalyFor(rng, archetype, cause, age);
       age = anom.age;
       cause = anom.cause;
       visualAnomaly = anom.visualAnomaly;
     }
-    interrogate = visualAnomaly ? pick(rng, MISMATCH_INTERROGATE) : pick(rng, DEMON_INTERROGATE);
+    interrogate = visualAnomaly
+      ? pick(rng, VISUAL_ANOMALY_INTERROGATE[visualAnomaly.type] || MISMATCH_INTERROGATE)
+      : pick(rng, DEMON_INTERROGATE);
     revealTag = `위장 악귀! (${hiddenCrime})`;
     mistakeNote = `${hiddenCrime} ${name}을(를) 환생시켜 저승이 발칵 뒤집혔습니다.`;
     if (rng() < cfg.bribeRate) {
@@ -951,13 +1093,15 @@ function makeProceduralSoul(rng, kind, day, seqId) {
     hiddenCrime = pick(rng, FORGED_CRIMES);
     sealForged = true;
     trueDate = `2026.12.${10 + Math.floor(rng() * 11)} (위조)`;
-    if (day >= 2 && rng() < 0.42) {
+    if (day >= 2 && rng() < 0.45) {
       const anom = buildVisualAnomalyFor(rng, archetype, cause, age);
       age = anom.age;
       cause = anom.cause;
       visualAnomaly = anom.visualAnomaly;
     }
-    interrogate = visualAnomaly ? pick(rng, MISMATCH_INTERROGATE) : pick(rng, FORGED_INTERROGATE);
+    interrogate = visualAnomaly
+      ? pick(rng, VISUAL_ANOMALY_INTERROGATE[visualAnomaly.type] || MISMATCH_INTERROGATE)
+      : pick(rng, FORGED_INTERROGATE);
     revealTag = `관인 위조! (${hiddenCrime})`;
     mistakeNote = `가짜 서류범 ${name}(${hiddenCrime})에게 감쪽같이 속았습니다.`;
     if (rng() < cfg.bribeRate) {
@@ -1195,7 +1339,7 @@ export function generateDailyQueue(dateKey = getTodayDateKey()) {
   return queue;
 }
 
-export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'act1') {
+export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'act1', storyFlags = null) {
   if (mode === 'daily') {
     return generateDailyQueue(seed);
   }
@@ -1307,17 +1451,30 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
     queue.push(makeProceduralSoul(rng, kind, day, `d${day}_p_${queue.length}`));
   }
 
+  // Guarantee Day 2 has >= 1 living soul (Chain 2 hook) and Day 4 has >= 1 forged soul (Chain 3 hook)
+  // Run BEFORE minDemons fill so it can never overwrite the day's last demon!
+  if (day === 2 && !queue.some((s) => s.kind === 'living')) {
+    const repIdx = queue.findIndex((s) => !s.isSpecial && s.kind === 'normal');
+    const fbIdx = repIdx >= 0 ? repIdx : queue.findIndex((s) => !s.isSpecial);
+    if (fbIdx >= 0) queue[fbIdx] = makeProceduralSoul(rng, 'living', 2, `d2_lv_${fbIdx}`);
+  }
+  if (day === 4 && !queue.some((s) => s.kind === 'forged')) {
+    const repIdx = queue.findIndex((s) => !s.isSpecial && s.kind === 'normal');
+    const fbIdx = repIdx >= 0 ? repIdx : queue.findIndex((s) => !s.isSpecial && s.kind !== 'living');
+    if (fbIdx >= 0) queue[fbIdx] = makeProceduralSoul(rng, 'forged', 4, `d4_fg_${fbIdx}`);
+  }
+
   // v0.6.2 Guarantee visible demon encounters every day (zero dry streaks!)
   const minDemons = day === 4 ? 1 : 2;
   let demonCount = queue.filter((s) => s.kind === 'demon').length;
   for (let i = 0; i < queue.length && demonCount < minDemons; i++) {
-    if (!queue[i].isSpecial && (queue[i].kind === 'normal' || queue[i].kind === 'forged')) {
+    if (!queue[i].isSpecial && (queue[i].kind === 'normal' || (day !== 4 && queue[i].kind === 'forged'))) {
       queue[i] = makeProceduralSoul(rng, 'demon', day, `d${day}_dm_${i}`);
       demonCount++;
     }
   }
   for (let i = 0; i < queue.length && demonCount < minDemons; i++) {
-    if (!queue[i].isSpecial && queue[i].kind !== 'demon') {
+    if (!queue[i].isSpecial && queue[i].kind !== 'demon' && !(day === 4 && queue[i].kind === 'forged' && queue.filter((x) => x.kind === 'forged').length === 1)) {
       queue[i] = makeProceduralSoul(rng, 'demon', day, `d${day}_dmf_${i}`);
       demonCount++;
     }
@@ -1357,6 +1514,20 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
       queue.push(normalizeSoul({ ...boss, isSpecial: true, isBoss: true, doubleForged: true, drainMult: 1.55 }, 'd7_boss', 7));
       fixedIndices.add(queue.length - 1);
     }
+  }
+
+  // v1.2 Chain Events 1 & 2 (previous-day choices ripple into later days!)
+  if (storyFlags && day === 3 && storyFlags.bribeRefusedByPowerful && !storyFlags.chain1Done) {
+    const cSoul = buildChainSoul('chain1_secretary', storyFlags, 3);
+    const slotIdx = queue.findIndex((s) => !s.isSpecial && (s.kind === 'forged' || s.kind === 'normal'));
+    const fbIdx = slotIdx >= 0 ? slotIdx : queue.findIndex((s) => !s.isSpecial);
+    if (cSoul && fbIdx >= 0) queue[fbIdx] = cSoul;
+  }
+  if (storyFlags && day === 5 && storyFlags.day2LivingOutcome && !storyFlags.chain2Done) {
+    const cSoul = buildChainSoul('chain2_family', storyFlags, 5);
+    const slotIdx = queue.findIndex((s) => !s.isSpecial && s.kind === 'normal');
+    const fbIdx = slotIdx >= 0 ? slotIdx : queue.findIndex((s) => !s.isSpecial && !s.doubleForged && !s.lurkerDemon);
+    if (cSoul && fbIdx >= 0) queue[fbIdx] = cSoul;
   }
 
   // v0.6 Shuffle guard: prevent identical archetypes from appearing back-to-back on the same day

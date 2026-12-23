@@ -4,7 +4,7 @@
  */
 
 import { BAIL_TARGET, PALETTE } from './data.js';
-import { getAccuracy, getBailProgress, getEndingInfo } from './engine.js';
+import { getAccuracy, getBailProgress, getEndingInfo, getRunGrade } from './engine.js';
 
 const FONT_SANS = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 const FONT_SERIF = '"AppleMyungjo", "Batang", "Noto Serif KR", Georgia, serif';
@@ -82,12 +82,15 @@ export function generateReportCardDataUrl(state, isMidPreview = false) {
   const endInfo = isMidPreview
     ? {
       id: 'mid',
-      grade: acc >= 90 ? 'S' : (acc >= 75 ? 'A' : (acc >= 60 ? 'B' : 'C')),
+      grade: acc >= 92 ? 'S' : (acc >= 75 ? 'A' : (acc >= 60 ? 'B' : 'C')),
       badge: `${isAct2 ? '2막 ' : ''}${state.day}일차 근무 중 · 보석금 ${Math.round(bp.ratio * 100)}%`,
       title: state.mistakes.length > 0 ? '수습 차사 중간 시말서' : '무결점 중간 보고서',
       col: state.mistakes.length > 0 ? PALETTE.sealRed : PALETTE.jade,
     }
-    : getEndingInfo(state.ending || (state.trust <= 0 ? 'fired' : 'permanent'));
+    : {
+      ...getEndingInfo(state.ending || (state.trust <= 0 ? 'fired' : 'permanent')),
+      grade: getRunGrade(state),
+    };
   const isAct2Master = !isMidPreview && endInfo.id === 'act2_master';
 
   // Header rules (clean Hanji bureaucracy style)
