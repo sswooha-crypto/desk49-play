@@ -181,7 +181,7 @@ export const ACT2_EDICTS = [
     quota: 6,
     title: '위조 맥박 확산',
     shortRule: '가짜 심박 끊김 감시 · 얼굴 대조 필수',
-    briefing: '가슴에서 청옥 선이 뛰는 척하다 붉게 튄다. 속으면 바로 파면 직행이다.',
+    briefing: '가슴 심전도가 140 BPM 넘게 폭주하거나 불규칙하게 끊긴다. 속으면 바로 파면 직행이다.',
     auditBase: 0.22,
     bribeRate: 0.45,
     weights: { normal: 0.14, demon: 0.40, forged: 0.24, living: 0.22 },
@@ -283,15 +283,15 @@ export const UPGRADES = [
   {
     id: 'wide_mirror',
     name: '광각 업경대',
-    desc: '투시 반경 확장 + 업경대 영력·회복 속도 증가',
+    desc: '투시 반경 확장 + 손님당 영력·예비 영력 증가',
     costs: [120, 220, 340],
     maxLv: 3,
-    statText: (lv) => `반경 ${58 + lv * 10}px · 영력 ${[100, 125, 155, 185][lv] || 100}`,
+    statText: (lv) => `반경 ${58 + lv * 10}px · 영력 ${[100, 125, 155, 185][lv] || 100}+${[40, 80, 130, 190][lv] || 40}`,
   },
   {
     id: 'truth_bell',
     name: '진실의 방울',
-    desc: '거울이 이상 부위 스칠 때 파동과 징소리로 알림',
+    desc: '거울이 이상 부위 스칠 때 중립 청동 공명으로 알림',
     costs: [140, 260],
     maxLv: 2,
     statText: (lv) => (lv === 0 ? '미장착' : (lv === 1 ? '얼굴·관인 감지' : '전부위 자동 공명')),
@@ -802,6 +802,18 @@ const FORGED_CRIMES = ['관인 잉크 덧칠 위조', '타인의 통행증 도�
 const FORGED_SPEECH = ['도장이 번진 건 비가 와서 그렇습니다!', '빨리 찍어 주세요, 뒤에 줄 길잖아요.', '서류 완벽한데 뭘 그렇게 꼼꼼히 봅니까?', '이승 동사무소에서 문제없댔어요!'];
 const LIVING_CAUSES = ['자택 급성 호흡 정지', '수면 중 무호흡 발작', '찜질방 탈수 쇼크', '병원 시술 중 심정지 추정'];
 const LIVING_SPEECH = ['어? 저 방금 알람 끄고 눈 감은 건데요?', '아이고 가슴이 아직 쿵쾅거리는데…', '저 내일 회사 출근해야 돼요!', '꿈속 맞죠? 꼬집어 주시면 안 돼요?'];
+const INNOCENT_NORMAL_BRIBE_PITCHES = [
+  (amt) => `좋은 집 환생 부탁드립니다 (${amt}냥).`,
+  (amt) => `환생 순번 좀 당겨 주십시오 (${amt}냥).`,
+  (amt) => `건강한 몸으로 가고 싶소 (${amt}냥).`,
+  (amt) => `수고비로 차 한 잔 하십시오 (${amt}냥).`,
+];
+const INNOCENT_LIVING_BRIBE_PITCHES = [
+  (amt) => `급행으로 깨워 주세요! (${amt}냥)`,
+  (amt) => `병원서 빨리 깨야 해요! (${amt}냥)`,
+  (amt) => `내일 면접이 있어요! (${amt}냥)`,
+  (amt) => `가스불 켜고 나왔어요! (${amt}냥)`,
+];
 
 // Interrogation reply pools (consistent tone per kind, zero contradictions)
 const NORMAL_INTERROGATE = [
@@ -967,12 +979,22 @@ export function buildChainSoul(chainKey, storyFlags = {}, day = 3) {
 function normalizeSoul(raw, seqId, day) {
   const isFakePulse = !!(raw.fakePulse && raw.kind === 'demon');
   const isLurker = !!(raw.lurkerDemon && raw.kind === 'demon' && !isFakePulse);
+  const isResidualEcho = !!(raw.residualEcho && raw.kind === 'normal');
   const expectedVerdict = getExpectedVerdict(raw.kind);
   const redOutfit = raw.robeCol === '#74221d' || raw.robeCol === '#7b222a' || raw.robeCol === '#591e1a' || raw.robeCol === '#6d3121';
-  const exprIdx = hashString(`${raw.id}_${seqId}_${day}`) % SURFACE_EXPRESSIONS.length;
+  const hCode = hashString(`${raw.id}_${seqId}_${day}`);
+  const exprIdx = hCode % SURFACE_EXPRESSIONS.length;
   const expression = SURFACE_EXPRESSIONS[exprIdx];
   const inter = raw.interrogate || fallbackInterrogate(raw.kind, raw.visualAnomaly, seqId);
   const maxInterrogations = raw.interrogate3 ? 3 : (raw.interrogate2 ? 2 : 1);
+  const ecgMode = isFakePulse
+    ? 'fake'
+    : (raw.kind === 'living' ? 'living' : (isResidualEcho ? 'residual' : 'flat'));
+  const bpm = ecgMode === 'flat'
+    ? 0
+    : (ecgMode === 'residual'
+      ? 18 + (hashString(seqId) % 9)
+      : (ecgMode === 'living' ? 64 + (hashString(seqId) % 23) : 142 + (hashString(seqId) % 27)));
   return {
     uid: seqId,
     id: raw.id,
@@ -982,6 +1004,7 @@ function normalizeSoul(raw, seqId, day) {
     isBoss: !!raw.isBoss,
     lurkerDemon: isLurker,
     fakePulse: isFakePulse,
+    residualEcho: isResidualEcho,
     doubleForged: !!(raw.doubleForged || (raw.kind === 'demon' && raw.sealForged)),
     rushTimerSec: Number(raw.rushTimerSec || 0),
     drainMult: Number(raw.drainMult || (raw.isBoss ? 1.55 : 1.0)),
@@ -1014,12 +1037,14 @@ function normalizeSoul(raw, seqId, day) {
       remainYears: raw.remainYears || 0,
       sealForged: !!raw.sealForged,
       heartBeat: isFakePulse ? false : !!raw.heartBeat,
+      ecgMode,
+      bpm,
       trueDate: raw.trueDate || SURFACE_TODAY,
       revealTag: raw.revealTag,
       mistakeNote: raw.mistakeNote,
       visualAnomaly: raw.visualAnomaly ? { ...raw.visualAnomaly } : null,
     },
-    bribe: raw.bribe ? { ...raw.bribe, decided: null } : null,
+    bribe: raw.bribe ? { ...raw.bribe, innocent: !!raw.bribe.innocent, decided: null } : null,
     scan: {
       face: false,
       chest: false,
@@ -1057,6 +1082,7 @@ function makeProceduralSoul(rng, kind, day, seqId) {
   let mistakeNote;
   let bribe = null;
   let visualAnomaly = null;
+  let residualEcho = false;
   let interrogate;
 
   if (kind === 'normal') {
@@ -1068,6 +1094,18 @@ function makeProceduralSoul(rng, kind, day, seqId) {
     interrogate = pick(rng, NORMAL_INTERROGATE);
     revealTag = '청정 영혼 · 이상 없음';
     mistakeNote = `선량한 망자 ${name}(${age})에게 잘못 도장을 찍었습니다.`;
+    if (day >= 2 && rng() < 0.34) {
+      residualEcho = true;
+    }
+    if (day >= 2 && rng() < 0.28) {
+      const amt = 45 + Math.floor(rng() * 31);
+      bribe = {
+        amount: amt,
+        pitch: pick(rng, INNOCENT_NORMAL_BRIBE_PITCHES)(amt),
+        risk: +(0.18 + rng() * 0.06).toFixed(2),
+        innocent: true,
+      };
+    }
   } else if (kind === 'demon') {
     cause = pick(rng, DEMON_CAUSES);
     speech = pick(rng, DEMON_SPEECH);
@@ -1117,6 +1155,15 @@ function makeProceduralSoul(rng, kind, day, seqId) {
     remainYears = 15 + Math.floor(rng() * 50);
     revealTag = `심장 박동 감지! (수명 ${remainYears}년 남음)`;
     mistakeNote = `아직 살아 숨 쉬는 ${name}(${age})을(를) 잘못 보냈습니다.`;
+    if (day >= 2 && rng() < 0.28) {
+      const amt = 50 + Math.floor(rng() * 31);
+      bribe = {
+        amount: amt,
+        pitch: pick(rng, INNOCENT_LIVING_BRIBE_PITCHES)(amt),
+        risk: +(0.18 + rng() * 0.06).toFixed(2),
+        innocent: true,
+      };
+    }
   }
 
   return normalizeSoul({
@@ -1134,6 +1181,7 @@ function makeProceduralSoul(rng, kind, day, seqId) {
     speech,
     interrogate,
     visualAnomaly,
+    residualEcho,
     hiddenCrime,
     remainYears,
     sealForged,
@@ -1283,11 +1331,35 @@ function applyFakePulseTrait(soul) {
   soul.kind = 'demon';
   soul.fakePulse = true;
   soul.lurkerDemon = false;
+  soul.residualEcho = false;
   soul.truth.expectedVerdict = 'hell';
   soul.truth.heartBeat = false;
+  soul.truth.ecgMode = 'fake';
+  soul.truth.bpm = 142 + (hashString(soul.uid || soul.id) % 27);
   if (!String(soul.truth.revealTag || '').includes('가짜 심박')) {
     soul.truth.revealTag = `가짜 심박 위장! ${soul.truth.revealTag || ''}`.trim();
   }
+}
+
+function applyResidualEchoTrait(soul, fixedBpm = null) {
+  if (!soul || soul.kind !== 'normal') return;
+  soul.residualEcho = true;
+  soul.truth.heartBeat = false;
+  soul.truth.ecgMode = 'residual';
+  soul.truth.bpm = fixedBpm !== null ? fixedBpm : (18 + (hashString(soul.uid || soul.id) % 9));
+}
+
+function applyInnocentBribe(soul, rng) {
+  if (!soul || (soul.kind !== 'normal' && soul.kind !== 'living') || soul.bribe) return;
+  const amt = (soul.kind === 'living' ? 50 : 45) + Math.floor(rng() * 31);
+  const pool = soul.kind === 'living' ? INNOCENT_LIVING_BRIBE_PITCHES : INNOCENT_NORMAL_BRIBE_PITCHES;
+  soul.bribe = {
+    amount: amt,
+    pitch: pick(rng, pool)(amt),
+    risk: +(0.18 + rng() * 0.06).toFixed(2),
+    innocent: true,
+    decided: null,
+  };
 }
 
 function applyDoubleForgedTrait(soul, dateStr = '2026.12.14 (이중위조)') {
@@ -1331,6 +1403,13 @@ export function generateDailyQueue(dateKey = getTodayDateKey()) {
   for (let i = queue.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [queue[i], queue[j]] = [queue[j], queue[i]];
+  }
+  const dailyNormal = queue.find((s) => s.kind === 'normal');
+  if (dailyNormal) applyResidualEchoTrait(dailyNormal, 22);
+  if (!queue.some((s) => s.bribe?.innocent)) {
+    const cand = queue.find((s) => s.kind === 'living' && !s.bribe)
+      || queue.find((s) => s.kind === 'normal' && !s.bribe);
+    if (cand) applyInnocentBribe(cand, rng);
   }
   avoidAdjacentArchetypes(queue, rng, new Set());
   if (queue.length >= 3) {
@@ -1464,8 +1543,8 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
     if (fbIdx >= 0) queue[fbIdx] = makeProceduralSoul(rng, 'forged', 4, `d4_fg_${fbIdx}`);
   }
 
-  // v0.6.2 Guarantee visible demon encounters every day (zero dry streaks!)
-  const minDemons = day === 4 ? 1 : 2;
+  // v0.6.2/v1.3 Guarantee visible demon encounters every day (Day 4+ needs >=2 for lurker + fakePulse!)
+  const minDemons = 2;
   let demonCount = queue.filter((s) => s.kind === 'demon').length;
   for (let i = 0; i < queue.length && demonCount < minDemons; i++) {
     if (!queue[i].isSpecial && (queue[i].kind === 'normal' || (day !== 4 && queue[i].kind === 'forged'))) {
@@ -1494,16 +1573,25 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
     }
   }
 
-  // v0.7 Act 1 Day 4+: 1 lurkerDemon; Day 5+: 1 fakePulse
+  // v0.7/v1.3 Act 1 Day 4+: 1 lurkerDemon; Day 3+: 1 fakePulse; Day 2+: >=1 residualEcho when normal present
   if (day >= 4) {
     const lurkerTarget = queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.doubleForged)
       || queue.find((s) => s.kind === 'demon' && !s.isBoss);
     if (lurkerTarget) applyLurkerTrait(lurkerTarget);
   }
-  if (day >= 5) {
+  if (day >= 3) {
     const fakeTarget = queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon && !s.doubleForged)
       || queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon);
     if (fakeTarget) applyFakePulseTrait(fakeTarget);
+  }
+  if (day >= 2 && !queue.some((s) => s.residualEcho)) {
+    const echoTarget = queue.find((s) => s.kind === 'normal' && !s.isSpecial)
+      || (day === 2 ? queue.find((s) => s.kind === 'normal') : null);
+    if (echoTarget) applyResidualEchoTrait(echoTarget);
+  }
+  if (day >= 2 && !queue.some((s) => s.bribe?.innocent)) {
+    const innocTarget = queue.find((s) => (s.kind === 'normal' || s.kind === 'living') && !s.isSpecial && !s.bribe);
+    if (innocTarget && (day === 2 || rng() < 0.65)) applyInnocentBribe(innocTarget, rng);
   }
 
   const fixedIndices = new Set();

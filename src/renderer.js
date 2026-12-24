@@ -142,8 +142,12 @@ export class DeskRenderer {
     this.hintPulseT = 0;
     this.maxSpirit = 100;
     this.spirit = 100;
+    this.spiritReserve = Infinity;
+    this.spiritReserveMax = Infinity;
+    this.spiritLimited = false;
+    this.spiritExhausted = false;
     this.drainPerSec = 34;
-    this.regenPerSec = 28;
+    this.regenPerSec = 18;
     this.fogged = false;
 
     // Animation / game-feel state
@@ -156,7 +160,6 @@ export class DeskRenderer {
     this.wrongCutin = null;
     this.rushRemaining = 0;
     this.interrogateTwitchT = 0;
-    this.interrogateGuilty = false;
     this.interrogateEyeFlashT = 0;
     this._idPhotoCache = {};
     this.blinkTimer = 1.9;
@@ -168,13 +171,12 @@ export class DeskRenderer {
     this._lastBellKey = null;
     this.reduceShake = false;
 
-    // Pre-allocated rising ink-bleed wisps for revealed demons inside Upgyeongdae mirror
+    // Pre-allocated rising ink-bleed wisps for revealed demons inside Upgyeongdae mirror (neutral ink only)
     this._inkWisps = Array.from({ length: 6 }, (_, i) => ({
       ox: (i % 2 === 0 ? -1 : 1) * (0.14 + (i % 3) * 0.065),
       phase: i * 0.17,
       spd: 0.24 + (i % 3) * 0.06,
       r: 3.4 + (i % 2) * 1.8,
-      crimson: i % 2 === 1,
     }));
 
     this._motes = Array.from({ length: 12 }, (_, i) => ({
@@ -229,6 +231,11 @@ export class DeskRenderer {
 
   getSpiritRatio() {
     return this.maxSpirit > 0 ? Math.max(0, Math.min(1, this.spirit / this.maxSpirit)) : 1;
+  }
+
+  getSpiritReserveRatio() {
+    if (!this.spiritLimited || !Number.isFinite(this.spiritReserveMax) || this.spiritReserveMax <= 0) return 1;
+    return Math.max(0, Math.min(1, this.spiritReserve / this.spiritReserveMax));
   }
 
   _computeLayout() {
@@ -323,9 +330,18 @@ export class DeskRenderer {
       this.maxSpirit = spiritStats.maxSpirit;
       this.drainPerSec = spiritStats.drainPerSec * (soul?.drainMult || 1.0);
       this.regenPerSec = spiritStats.regenPerSec;
+      const useLimited = !!spiritStats.limited && !soul?.isTutorial && Number.isFinite(spiritStats.reserve);
+      this.spiritLimited = useLimited;
+      this.spiritReserveMax = useLimited ? spiritStats.reserve : Infinity;
+      this.spiritReserve = useLimited ? spiritStats.reserve : Infinity;
+    } else {
+      this.spiritLimited = false;
+      this.spiritReserveMax = Infinity;
+      this.spiritReserve = Infinity;
     }
     this.spirit = this.maxSpirit;
     this.fogged = false;
+    this.spiritExhausted = false;
     this.rushRemaining = soul?.rushTimerSec || 0;
     this.entryT = 0;
     this.stampAnim = null;
@@ -347,13 +363,13 @@ export class DeskRenderer {
     this.hintPulseT = 0.95;
   }
 
-  triggerInterrogateReaction(isGuilty) {
+  triggerInterrogateReaction() {
     this.interrogateTwitchT = 0.50;
-    this.interrogateGuilty = !!isGuilty;
     if (this.soul?.visualAnomaly?.type === 'shadow_glitch') {
       this.interrogateEyeFlashT = 0.65;
     }
-    if (isGuilty) this.addTrauma(0.24);
+    // Neutral defensive twitch for ANY soul — zero guilt spoiler halo or trauma disparity!
+    this.addTrauma(0.10);
   }
 
   setRushRemaining(sec) {
@@ -449,8 +465,8 @@ export class DeskRenderer {
 
     this.canvas.addEventListener('pointerdown', (ev) => {
       if (!this.soul || this.stampAnim || this.wrongCutin) return;
-      if (this.fogged) {
-        if (this.onMirrorFogged) this.onMirrorFogged();
+      if (this.fogged || this.spiritExhausted) {
+        if (this.onMirrorFogged) this.onMirrorFogged(this.spiritExhausted);
         return;
       }
       this.canvas.setPointerCapture?.(ev.pointerId);
@@ -516,18 +532,33 @@ export class DeskRenderer {
     if (anomalyHit) {
       const bellAllowed = this.truthBellLv >= 2 || (this.truthBellLv === 1 && (anomalyHit === 'demon' || anomalyHit === 'forged'));
       const key = `${this.soul.uid}_${anomalyHit}`;
-      if (this._lastBellKey !== key && (bellAllowed || this.truthBellLv === 0)) {
+      if (this.soul.isTutorial) {
+        if (this._lastBellKey !== key) {
+          this._lastBellKey = key;
+          this.sonarRings.push({
+            x: this.mirrorX,
+            y: this.mirrorY,
+            r: this.mirrorRadius + 2,
+            maxR: this.mirrorRadius + 52,
+            col: PALETTE.sealRed,
+            t: 0,
+            dur: 0.56,
+          });
+          if (this.onAnomalyBell) this.onAnomalyBell('neutral', true);
+        }
+      } else if (bellAllowed && this._lastBellKey !== key) {
+        // v1.3 Neutral bronze resonance ONLY when '진실의 방울' upgrade is owned — ZERO color/tone answer leak!
         this._lastBellKey = key;
         this.sonarRings.push({
           x: this.mirrorX,
           y: this.mirrorY,
           r: this.mirrorRadius + 2,
-          maxR: this.mirrorRadius + 52,
-          col: anomalyHit === 'living' ? PALETTE.jade : PALETTE.sealRed,
+          maxR: this.mirrorRadius + 46,
+          col: PALETTE.brass,
           t: 0,
-          dur: 0.56,
+          dur: 0.52,
         });
-        if (this.onAnomalyBell) this.onAnomalyBell(anomalyHit, bellAllowed);
+        if (this.onAnomalyBell) this.onAnomalyBell('neutral', true);
       }
     }
   }
@@ -572,26 +603,36 @@ export class DeskRenderer {
       }
     }
 
-    // Spirit / Fogging simulation (disabled during Day 1 Soul #1 tutorial so beginners aren't rushed!)
+    // Spirit / Fogging simulation (Day 1 tutorial unlimited; Day 2+ finite reserve per soul!)
     if (this.soul && !this.stampAnim && !this.wrongCutin) {
-      if (this.dragging && this.mirrorActive && !this.fogged && !this.soul.isTutorial) {
+      if (this.dragging && this.mirrorActive && !this.fogged && !this.spiritExhausted && !this.soul.isTutorial) {
         this.spirit = Math.max(0, this.spirit - this.drainPerSec * dt);
         if (this.spirit <= 0) {
           this.fogged = true;
           this.dragging = false;
           this.mirrorActive = false;
           this._parkMirror();
-          if (this.onMirrorFogged) this.onMirrorFogged();
+          if (this.spiritLimited && this.spiritReserve <= 0.1) {
+            this.spiritExhausted = true;
+          }
+          if (this.onMirrorFogged) this.onMirrorFogged(this.spiritExhausted);
         }
-      } else if (!this.dragging) {
-        this.spirit = Math.min(this.maxSpirit, this.spirit + this.regenPerSec * dt);
-        if (this.fogged && this.spirit >= this.maxSpirit * 0.28) {
+      } else if (!this.dragging && !this.spiritExhausted) {
+        if (this.spirit < this.maxSpirit && this.spiritReserve > 0) {
+          const need = this.maxSpirit - this.spirit;
+          const step = Math.min(need, this.regenPerSec * dt, this.spiritReserve);
+          this.spirit += step;
+          if (this.spiritLimited && Number.isFinite(this.spiritReserve)) {
+            this.spiritReserve = Math.max(0, this.spiritReserve - step);
+          }
+        }
+        if (this.fogged && this.spirit >= Math.min(this.maxSpirit * 0.28, 22)) {
           this.fogged = false;
         }
       }
 
       // v0.7 Lurker demon sustained focus & fakePulse glitch sound cue
-      if (this.mirrorActive && !this.fogged) {
+      if (this.mirrorActive && !this.fogged && !this.spiritExhausted) {
         const { inFace, inChest } = this._getMirrorZones();
         if (inFace && this.soul.lurkerDemon && !this.soul.scan.lurkerRevealed && this.onLurkerFocus) {
           this.onLurkerFocus(dt);
@@ -600,15 +641,15 @@ export class DeskRenderer {
               x: this.mirrorX,
               y: this.mirrorY,
               r: this.mirrorRadius + 2,
-              maxR: this.mirrorRadius + 52,
-              col: PALETTE.sealRed,
+              maxR: this.mirrorRadius + 46,
+              col: PALETTE.brass,
               t: 0,
-              dur: 0.62,
+              dur: 0.56,
             });
             if (this.onLurkerReveal) this.onLurkerReveal();
           }
         }
-        if (inChest && this.soul.fakePulse && (this.time % 0.8) > 0.50 && this.onFakePulseGlitch) {
+        if (inChest && this.soul.fakePulse && (this.time % 0.9) > 0.68 && this.onFakePulseGlitch) {
           this.onFakePulseGlitch();
         }
       }
@@ -943,8 +984,8 @@ export class DeskRenderer {
     const s = this.soul;
     const easeOut = 1 - Math.pow(1 - this.entryT, 3);
     const slideX = (1 - easeOut) * 42;
-    const twitchX = (!this.reduceShake && this.interrogateTwitchT > 0 && this.interrogateGuilty)
-      ? Math.sin(this.time * 52) * 4 * (this.interrogateTwitchT / 0.5)
+    const twitchX = (!this.reduceShake && this.interrogateTwitchT > 0)
+      ? Math.sin(this.time * 42) * 2.2 * (this.interrogateTwitchT / 0.5)
       : 0;
     // v1.1 Living breathing (0.9px Y-sine + subtle chest expansion), identical across surface/truth for 0px mirror seam
     const breathPhase = this.time * 2.1;
@@ -956,22 +997,10 @@ export class DeskRenderer {
     const dy = Math.round(L.charY + breathY);
     const size = L.charSize;
 
-    // Interrogation guilty red-ink tension halo (subtle, non-spoiling beyond reaction!)
-    if (!truthMode && this.interrogateTwitchT > 0 && this.interrogateGuilty) {
-      const alpha = (this.interrogateTwitchT / 0.5) * 0.34;
-      const g = ctx.createRadialGradient(L.faceZone.x, L.faceZone.y, 12, L.faceZone.x, L.faceZone.y, size * 0.45);
-      g.addColorStop(0, `rgba(184, 50, 42, ${alpha})`);
-      g.addColorStop(1, 'rgba(184, 50, 42, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, L.W, L.boothBottom);
-    }
-
     const isLurker = !!s.lurkerDemon;
     const lurkerHold = s.scan?.faceHoldSec || 0;
     const lurkerRevealed = !!s.scan?.lurkerRevealed;
     const lurkerAlpha = !isLurker ? 1 : (lurkerRevealed ? 1 : (lurkerHold < 0.72 ? 0 : Math.min(1, (lurkerHold - 0.72) / 0.18)));
-    const isFakePulse = !!s.fakePulse;
-    const fakeGlitchOn = isFakePulse && ((this.time % 0.8) > 0.50);
     const demonFullyRevealed = truthMode && s.kind === 'demon' && (!isLurker || lurkerAlpha > 0.5);
 
     // Subtle periodic micro-spasm strictly for revealed demons inside mirror (disabled when reduceShake=true)
@@ -986,79 +1015,7 @@ export class DeskRenderer {
       }
     }
 
-    if (truthMode) {
-      if (s.kind === 'demon' && (!isLurker || lurkerAlpha > 0)) {
-        const g = ctx.createRadialGradient(
-          L.faceZone.x + slideX,
-          L.faceZone.y + bob,
-          10,
-          L.faceZone.x + slideX,
-          L.faceZone.y + bob,
-          size * 0.48,
-        );
-        g.addColorStop(0, `rgba(184, 50, 42, ${(0.46 * lurkerAlpha).toFixed(3)})`);
-        g.addColorStop(0.55, `rgba(28, 26, 24, ${(0.34 * lurkerAlpha).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(28, 26, 24, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, L.W, L.boothBottom);
-      } else if (isLurker && lurkerAlpha === 0) {
-        const g = ctx.createRadialGradient(
-          L.faceZone.x + slideX,
-          L.faceZone.y + bob,
-          12,
-          L.faceZone.x + slideX,
-          L.faceZone.y + bob,
-          size * 0.46,
-        );
-        g.addColorStop(0, 'rgba(248, 242, 228, 0.36)');
-        g.addColorStop(0.55, 'rgba(42, 111, 104, 0.14)');
-        g.addColorStop(1, 'rgba(42, 111, 104, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, L.W, L.boothBottom);
-      } else if (s.kind === 'forged') {
-        const g = ctx.createRadialGradient(
-          L.faceZone.x + slideX,
-          L.faceZone.y + bob,
-          10,
-          L.faceZone.x + slideX,
-          L.faceZone.y + bob,
-          size * 0.44,
-        );
-        g.addColorStop(0, 'rgba(28, 26, 24, 0.34)');
-        g.addColorStop(0.65, 'rgba(184, 50, 42, 0.16)');
-        g.addColorStop(1, 'rgba(28, 26, 24, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, L.W, L.boothBottom);
-      } else if (s.kind === 'living') {
-        const beat = 0.5 + 0.5 * Math.sin(this.time * 8.4);
-        const g = ctx.createRadialGradient(
-          L.chestZone.x + slideX,
-          L.chestZone.y + bob,
-          8,
-          L.chestZone.x + slideX,
-          L.chestZone.y + bob,
-          size * (0.34 + beat * 0.04),
-        );
-        g.addColorStop(0, 'rgba(42, 111, 104, 0.52)');
-        g.addColorStop(1, 'rgba(42, 111, 104, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, L.W, L.boothBottom);
-      } else if (s.kind === 'normal') {
-        const g = ctx.createRadialGradient(
-          L.faceZone.x + slideX,
-          L.faceZone.y + bob,
-          12,
-          L.faceZone.x + slideX,
-          L.faceZone.y + bob,
-          size * 0.46,
-        );
-        g.addColorStop(0, 'rgba(248, 242, 228, 0.44)');
-        g.addColorStop(0.55, 'rgba(42, 111, 104, 0.18)');
-        g.addColorStop(1, 'rgba(42, 111, 104, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, L.W, L.boothBottom);
-      }
-    }
+    // v1.3 All colored radial portrait auras (demon red / forged dark-red / living jade / normal white) removed!
 
     const archKey = s.surface.archetype;
     const entry = this.assets.chars[archKey] || this.assets.chars.merchant;
@@ -1163,7 +1120,7 @@ export class DeskRenderer {
       }
       ctx.restore();
 
-      // v1.1 Rising dark/crimson ink-bleed wisps around revealed demons inside mirror clip (zero allocations, WCAG-safe)
+      // v1.1/v1.3 Rising neutral sumi-e ink wisps around revealed demons (no crimson aura leak)
       if (demonFullyRevealed) {
         const fx = L.faceZone.x + slideX;
         const fy = L.faceZone.y + bob;
@@ -1174,9 +1131,9 @@ export class DeskRenderer {
           const p = (wp.phase + motionT * wp.spd) % 1;
           const wx = fx + wp.ox * size + Math.sin(motionT * 2.4 + i * 1.7) * (this.reduceShake ? 0 : 4);
           const wy = fy + size * 0.08 - p * (size * 0.36);
-          const alpha = Math.sin(p * Math.PI) * (wp.crimson ? 0.34 : 0.40) * lurkerAlpha;
+          const alpha = Math.sin(p * Math.PI) * 0.36 * lurkerAlpha;
           ctx.globalAlpha = alpha;
-          ctx.fillStyle = wp.crimson ? PALETTE.sealRed : PALETTE.ink;
+          ctx.fillStyle = PALETTE.ink;
           ctx.beginPath();
           ctx.ellipse(wx, wy, wp.r * (0.7 + p * 0.5), wp.r * (1.25 + p * 0.7), 0, 0, Math.PI * 2);
           ctx.fill();
@@ -1191,27 +1148,24 @@ export class DeskRenderer {
       ctx.restore();
     }
 
-    // v0.7 Trembling crimson cracks on lurker demon while holding mirror (0.25s..0.90s)
+    // v0.7/v1.3 Trembling dark-ink cracks on lurker demon while holding mirror (0.25s..0.90s, zero red leak)
     if (truthMode && isLurker && !lurkerRevealed && lurkerHold >= 0.25) {
       const fx = L.faceZone.x + slideX;
       const fy = L.faceZone.y + bob;
       const prog = Math.min(1, (lurkerHold - 0.25) / 0.65);
       const jitter = this.reduceShake ? 0 : Math.sin(this.time * 48) * 1.6 * prog;
       ctx.save();
-      ctx.strokeStyle = PALETTE.sealRed;
-      ctx.globalAlpha = 0.45 + prog * 0.50;
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.globalAlpha = 0.45 + prog * 0.48;
       ctx.lineWidth = 1.8 + prog * 1.6;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      // Crack 1 (upper left brow)
       ctx.moveTo(fx - 26 + jitter, fy - 24);
       ctx.lineTo(fx - 12, fy - 10 + jitter * 0.5);
       ctx.lineTo(fx - 18, fy + 2);
-      // Crack 2 (right cheek)
       ctx.moveTo(fx + 22 - jitter, fy - 16);
       ctx.lineTo(fx + 10, fy + 2 - jitter * 0.5);
       ctx.lineTo(fx + 19, fy + 18);
-      // Crack 3 (forehead center)
       ctx.moveTo(fx + jitter * 0.7, fy - 34);
       ctx.lineTo(fx - 5, fy - 18);
       ctx.lineTo(fx + 4, fy - 5);
@@ -1219,191 +1173,134 @@ export class DeskRenderer {
       ctx.restore();
     }
 
-    // v0.7 Fake Pulse ECG deception on demon chest (celadon mimic -> crimson broken spike every 0.8s!)
-    if (truthMode && isFakePulse) {
-      const cx = L.chestZone.x + slideX;
-      const cy = L.chestZone.y + bob - 8;
-      const pulse = 0.5 + 0.5 * Math.sin(this.time * 8.4);
-      const activeCol = fakeGlitchOn ? PALETTE.sealRed : PALETTE.jade;
-      const waveCol = fakeGlitchOn ? '#ff6f61' : '#7de0d2';
+    // v1.3 Unified neutral Hanji-ink ECG monitor rendered on chest scan for ALL souls (zero color cheat!)
+    if (truthMode) {
+      this._drawUnifiedEcgMonitor(ctx, L, s, slideX, bob);
+    }
+  }
 
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.strokeStyle = activeCol;
-      ctx.lineWidth = fakeGlitchOn ? 3.6 : 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, 24 + pulse * (fakeGlitchOn ? 8 : 5), 0, Math.PI * 2);
-      ctx.stroke();
+  _drawUnifiedEcgMonitor(ctx, L, s, slideX, bob) {
+    if (s.isTutorial) return;
+    const ecgMode = s.truth?.ecgMode || (s.fakePulse ? 'fake' : (s.kind === 'living' ? 'living' : (s.residualEcho ? 'residual' : 'flat')));
+    const baseBpm = Number(s.truth?.bpm || 0);
+    const cx = L.chestZone.x + slideX;
+    const cy = Math.min(L.sillY - (L.compact ? 28 : 34), L.chestZone.y + (L.compact ? 8 : 4) + bob);
+    // Keep ECG monitor strictly on chest scans — never pop up over mouth/face during face scans!
+    if (!this.mirrorActive || this.mirrorY < L.faceZone.y + (L.compact ? 28 : 40)) return;
+    if (Math.hypot(this.mirrorX - cx, this.mirrorY - cy) > this.mirrorRadius + 24) return;
+    const ew = L.compact ? 78 : 98;
+    const eh = L.compact ? 24 : 30;
+    const traceCol = PALETTE.hanji;
 
-      const ew = L.compact ? 88 : 106;
-      const eh = L.compact ? 30 : 36;
-      roundRectPath(ctx, -ew / 2, -eh / 2, ew, eh, 5);
-      ctx.fillStyle = fakeGlitchOn ? 'rgba(66, 16, 14, 0.92)' : 'rgba(28, 26, 24, 0.88)';
-      ctx.fill();
-      ctx.strokeStyle = fakeGlitchOn ? PALETTE.sealRed : PALETTE.hanjiLight;
-      ctx.lineWidth = fakeGlitchOn ? 2.2 : 1.6;
-      ctx.stroke();
+    ctx.save();
+    ctx.translate(cx, cy);
 
-      ctx.strokeStyle = waveCol;
-      ctx.lineWidth = 2.4;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      const half = ew / 2 - 6;
-      const span = half * 2;
-      const shift = (this.time * 58) % span;
-      for (let i = -half; i <= half; i += 2) {
+    // Identical dark-ink Hanji monitor card for all 4 ECG modes (flat / residual / living / fake)
+    roundRectPath(ctx, -ew / 2, -eh / 2, ew, eh, 4);
+    ctx.fillStyle = 'rgba(28, 26, 24, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.hanjiLight;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Subtle neutral paper gridlines
+    ctx.strokeStyle = 'rgba(239, 229, 206, 0.14)';
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(-ew / 2 + 4, 0);
+    ctx.lineTo(ew / 2 - 4, 0);
+    ctx.moveTo(-ew * 0.2, -eh / 2 + 3);
+    ctx.lineTo(-ew * 0.2, eh / 2 - 3);
+    ctx.moveTo(ew * 0.2, -eh / 2 + 3);
+    ctx.lineTo(ew * 0.2, eh / 2 - 3);
+    ctx.stroke();
+
+    // Waveform strictly distinguished by rhythm & amplitude — identical neutral color
+    ctx.strokeStyle = traceCol;
+    ctx.lineWidth = 2.0;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+
+    const half = ew / 2 - 6;
+    const span = half * 2;
+    const speed = ecgMode === 'fake' ? 88 : 48;
+    const shift = (this.time * speed) % span;
+    const fakeDropoutWindow = ecgMode === 'fake' && ((this.time % 0.90) > 0.68);
+    let penDown = false;
+
+    for (let i = -half; i <= half; i += 2) {
+      let py = 0;
+      let liftPen = false;
+
+      if (ecgMode === 'flat') {
+        py = 0;
+      } else if (ecgMode === 'residual') {
+        // Weak single faint blip once per ~2.8s decaying flat (18~26 BPM trap)
+        const cycle = 2.8;
+        const tLocal = (this.time + (half - i) / speed) % cycle;
+        if (tLocal >= 0 && tLocal < 0.09) py = -eh * 0.19 * Math.sin((tLocal / 0.09) * Math.PI);
+        else if (tLocal >= 0.09 && tLocal < 0.17) py = eh * 0.10 * Math.sin(((tLocal - 0.09) / 0.08) * Math.PI);
+        else if (tLocal >= 0.20 && tLocal < 0.30) py = -eh * 0.05 * Math.sin(((tLocal - 0.20) / 0.10) * Math.PI);
+      } else if (ecgMode === 'living') {
+        // Steady regular sinus waveform (64~86 BPM)
         const px = (((i + shift + half) % span) + span) % span - half;
-        let py = 0;
-        if (fakeGlitchOn) {
-          if (Math.abs(px + 12) < 3) py = -eh * 0.42;
-          else if (Math.abs(px + 4) < 3) py = eh * 0.36;
-          else if (Math.abs(px - 8) < 4) py = -eh * 0.38;
-          else py = (i % 4 === 0 ? 4 : -4);
-        } else {
-          if (Math.abs(px) < 2.8) py = -eh * 0.34;
-          else if (Math.abs(px - 4) < 2.1) py = eh * 0.28;
-          else if (Math.abs(px + 4) < 2.1) py = eh * 0.14;
-          else if (Math.abs(px - 10) < 2.4) py = -eh * 0.12;
+        if (Math.abs(px) < 2.8) py = -eh * 0.36;
+        else if (Math.abs(px - 4) < 2.2) py = eh * 0.26;
+        else if (Math.abs(px + 4) < 2.0) py = eh * 0.13;
+        else if (Math.abs(px - 10) < 2.4) py = -eh * 0.11;
+      } else if (ecgMode === 'fake') {
+        // Racing erratic double-spike (142~168 BPM) with periodic dropout gaps
+        const cycle = (this.time * 2.55 + i * 0.055) % 1;
+        if (fakeDropoutWindow && i > 0) {
+          liftPen = true;
+        } else if (cycle < 0.11) {
+          py = -eh * 0.42 * Math.sin((cycle / 0.11) * Math.PI);
+        } else if (cycle >= 0.14 && cycle < 0.24) {
+          py = eh * 0.30 * Math.sin(((cycle - 0.14) / 0.10) * Math.PI);
+        } else if (cycle >= 0.28 && cycle < 0.39) {
+          py = -eh * 0.39 * Math.sin(((cycle - 0.28) / 0.11) * Math.PI);
+        } else if (cycle >= 0.46 && cycle < 0.56) {
+          py = ((Math.round(i) % 4 === 0) ? 2.5 : -2.5);
         }
-        if (i === -half) ctx.moveTo(i, py);
-        else ctx.lineTo(i, py);
       }
-      ctx.stroke();
 
-      // v1.2 Zero answer-spoiler pill below fakePulse ECG — crimson broken waveform & audio glitch speak purely!
-      ctx.restore();
+      if (liftPen) {
+        penDown = false;
+      } else if (!penDown) {
+        ctx.moveTo(i, py);
+        penDown = true;
+      } else {
+        ctx.lineTo(i, py);
+      }
     }
+    ctx.stroke();
 
-    if (truthMode && s.kind === 'forged') {
-      // Visual clues on forged culprits inside mirror: ink-smudge wisps, temple cold sweat, collar red stain
-      const fx = L.faceZone.x + slideX;
-      const fy = L.faceZone.y + bob;
-      const wobble = Math.sin(this.time * 5.2) * 1.8;
-      ctx.save();
-      // Faint dark ink smudge arc over brow
-      ctx.strokeStyle = 'rgba(28, 26, 24, 0.52)';
-      ctx.lineWidth = 4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(fx - size * 0.11, fy - size * 0.11 + wobble * 0.5, size * 0.055, 0.2, 2.5);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(184, 50, 42, 0.48)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(fx + size * 0.12, fy + size * 0.13 - wobble * 0.4, size * 0.06, 0.4, 2.7);
-      ctx.stroke();
-
-      // Two pale-jade cold sweat drops near temple
-      const drawDrop = (dxp, dyp, r) => {
-        ctx.beginPath();
-        ctx.moveTo(dxp, dyp - r * 1.6);
-        ctx.quadraticCurveTo(dxp + r * 1.2, dyp, dxp, dyp + r * 0.9);
-        ctx.quadraticCurveTo(dxp - r * 1.2, dyp, dxp, dyp - r * 1.6);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(170, 224, 212, 0.92)';
-        ctx.fill();
-        ctx.strokeStyle = PALETTE.ink;
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-      };
-      drawDrop(fx + size * 0.13, fy - size * 0.04 + wobble, 4.2);
-      drawDrop(fx + size * 0.165, fy + size * 0.025 + wobble * 1.2, 3.0);
-
-      // Subtle red ink smear near collar prompting player to check seal below!
-      ctx.globalAlpha = 0.62;
-      ctx.fillStyle = PALETTE.sealRed;
-      ctx.beginPath();
-      ctx.ellipse(fx - size * 0.09, fy + size * 0.20, 12, 5, -0.35, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    } else if (truthMode && s.kind === 'normal') {
-      // Pure jade-white tranquil motes confirming mirror passes clean
-      const fx = L.faceZone.x + slideX;
-      const fy = L.faceZone.y + bob;
-      ctx.save();
-      for (let i = 0; i < 4; i++) {
-        const ang = this.time * 1.1 + i * (Math.PI * 0.5);
-        const rx = fx + Math.cos(ang) * (size * 0.24);
-        const ry = fy + Math.sin(ang * 1.3) * (size * 0.16) - 6;
-        const a = 0.45 + 0.35 * Math.sin(this.time * 3.0 + i * 1.7);
-        ctx.globalAlpha = a;
-        ctx.fillStyle = PALETTE.hanjiLight;
-        ctx.beginPath();
-        ctx.arc(rx, ry, 2.8 + (i % 2) * 1.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    } else if (truthMode && s.kind === 'living') {
-      const fx = L.faceZone.x + slideX;
-      const fy = L.faceZone.y + bob + size * 0.16;
-      const rp = (this.time * 1.2) % 1;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(125, 224, 210, 0.72)';
-      ctx.globalAlpha = 1 - rp;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(fx, fy, 12 + rp * 44, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      const cx = L.chestZone.x + slideX;
-      const cy = L.chestZone.y + bob;
-      const pulse = 0.5 + 0.5 * Math.sin(this.time * 8.4);
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.strokeStyle = PALETTE.jade;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, 24 + pulse * 6, 0, Math.PI * 2);
-      ctx.stroke();
-
-      const ew = L.compact ? 84 : 102;
-      const eh = L.compact ? 28 : 34;
-      roundRectPath(ctx, -ew / 2, -eh / 2, ew, eh, 5);
-      ctx.fillStyle = 'rgba(28, 26, 24, 0.88)';
-      ctx.fill();
-      ctx.strokeStyle = PALETTE.hanjiLight;
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-
-      ctx.strokeStyle = '#7de0d2';
-      ctx.lineWidth = 2.4;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      const half = ew / 2 - 6;
-      const span = half * 2;
-      const shift = (this.time * 58) % span;
-      for (let i = -half; i <= half; i += 2) {
-        const px = (((i + shift + half) % span) + span) % span - half;
-        let py = 0;
-        if (Math.abs(px) < 2.8) py = -eh * 0.34;
-        else if (Math.abs(px - 4) < 2.1) py = eh * 0.28;
-        else if (Math.abs(px + 4) < 2.1) py = eh * 0.14;
-        else if (Math.abs(px - 10) < 2.4) py = -eh * 0.12;
-        if (i === -half) ctx.moveTo(i, py);
-        else ctx.lineTo(i, py);
-      }
-      ctx.stroke();
-
-      // Neutral diegetic BPM readout only (no '생존' spoiler text label)
-      const hCode = String(s.uid || s.id || '0').split('').reduce((a, ch) => a + ch.charCodeAt(0), 0);
-      const bpm = 68 + (hCode % 18);
-      ctx.font = `800 9.5px ${FONT_SANS}`;
-      const lbl = `${bpm} BPM`;
-      const lw = ctx.measureText(lbl).width + 12;
-      roundRectPath(ctx, -lw / 2, eh / 2 + 4, lw, 16, 4);
-      ctx.fillStyle = 'rgba(28, 26, 24, 0.85)';
-      ctx.fill();
-      ctx.strokeStyle = PALETTE.jade;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      ctx.fillStyle = '#7de0d2';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(lbl, 0, eh / 2 + 12.5);
-      ctx.restore();
+    // Neutral BPM badge (identical border/fill/text colors for all 4 modes!)
+    let bpmLabel = '0 BPM';
+    if (ecgMode === 'residual') {
+      bpmLabel = `${baseBpm || 22} BPM`;
+    } else if (ecgMode === 'living') {
+      bpmLabel = `${baseBpm || 72} BPM`;
+    } else if (ecgMode === 'fake') {
+      bpmLabel = fakeDropoutWindow
+        ? '--- BPM'
+        : `${(baseBpm || 154) + Math.round(Math.sin(this.time * 7.5) * 6)} BPM`;
     }
+    ctx.font = `800 ${L.compact ? 8.5 : 9.5}px ${FONT_SANS}`;
+    const lw = ctx.measureText(bpmLabel).width + 12;
+    const by = eh / 2 + (L.compact ? 2 : 4);
+    roundRectPath(ctx, -lw / 2, by, lw, L.compact ? 14 : 16, 3);
+    ctx.fillStyle = 'rgba(28, 26, 24, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.hanjiShade;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.hanji;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(bpmLabel, 0, by + (L.compact ? 7.5 : 8.5));
+    ctx.restore();
   }
 
   _drawSpeechNote(ctx, L, text, isReply = false) {
@@ -1661,7 +1558,7 @@ export class DeskRenderer {
     ctx.restore();
 
     roundRectPath(ctx, cardX, cardY, cardW, cardH, 4);
-    ctx.strokeStyle = truthMode && (s.kind === 'demon' || s.truth.sealForged) ? PALETTE.sealRed : PALETTE.ink;
+    ctx.strokeStyle = PALETTE.ink;
     ctx.lineWidth = 2.4;
     ctx.stroke();
 
@@ -1748,29 +1645,19 @@ export class DeskRenderer {
     ctx.fillText('사망', tx, yDate + 2);
     ctx.font = `800 ${compact ? 12.5 : 14.5}px ${FONT_SANS}`;
 
-    if (truthMode && s.kind === 'living') {
-      // Diegetic celadon mist blanking the date (no shouting spoiler word!)
-      const mp = 0.45 + 0.35 * Math.sin(this.time * 6.2);
-      ctx.save();
-      ctx.fillStyle = `rgba(42, 111, 104, ${mp.toFixed(2)})`;
-      roundRectPath(ctx, tx + 32, yDate + 1, 86, compact ? 13 : 16, 3);
-      ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = PALETTE.jade;
-      ctx.font = `800 ${compact ? 11 : 12.5}px ${FONT_SERIF}`;
-      ctx.fillText('공란 · — —', tx + 36, yDate + 1);
-    } else if (truthMode && s.truth.sealForged) {
+    if (truthMode && s.truth.sealForged) {
+      // Neutral wood-brown strikethrough & ink forged date — player must actually read the mismatch!
       ctx.fillStyle = PALETTE.woodBorder;
       ctx.fillText(s.surface.deathDate, tx + 34, yDate);
       const dw = ctx.measureText(s.surface.deathDate).width;
-      ctx.strokeStyle = PALETTE.sealRed;
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = PALETTE.woodBorder;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(tx + 32, yDate + 7);
       ctx.lineTo(tx + 36 + dw, yDate + 7);
       ctx.stroke();
-      ctx.fillStyle = PALETTE.sealRed;
-      ctx.font = `900 ${compact ? 9.5 : 11}px ${FONT_SANS}`;
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = `800 ${compact ? 9.5 : 11}px ${FONT_SANS}`;
       const rawDate = String(s.truth.trueDate || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
       ctx.fillText(rawDate, tx + 34, yDate + (compact ? 13 : 16));
     } else {
@@ -1780,14 +1667,12 @@ export class DeskRenderer {
     drawFieldRule(yDate + (truthMode && s.truth.sealForged ? (compact ? 24 : 31) : (compact ? 17 : 23)));
 
     const yCause = yDate + rowGap + (truthMode && s.truth.sealForged ? (compact ? 7 : 10) : 0);
-    const showCrime = truthMode && !!s.truth.hiddenCrime;
-    ctx.fillStyle = showCrime ? PALETTE.sealRed : PALETTE.woodBorder;
+    ctx.fillStyle = PALETTE.woodBorder;
     ctx.font = `700 ${compact ? 9.5 : 11}px ${FONT_SERIF}`;
-    ctx.fillText(showCrime ? '죄목' : '사인', tx, yCause + 2);
-    ctx.fillStyle = showCrime ? PALETTE.sealRed : PALETTE.ink;
+    ctx.fillText('사인', tx, yCause + 2);
+    ctx.fillStyle = PALETTE.ink;
     ctx.font = `800 ${compact ? 11 : 13}px ${FONT_SANS}`;
-    const bodyTxt = showCrime ? s.truth.hiddenCrime : s.surface.cause;
-    const cLines = wrapText(ctx, bodyTxt, textMaxW - 32, 2);
+    const cLines = wrapText(ctx, s.surface.cause, textMaxW - 32, 2);
     cLines.forEach((ln, idx) => {
       ctx.fillText(ln, tx + 34, yCause + idx * (compact ? 13 : 16));
     });
@@ -1829,7 +1714,8 @@ export class DeskRenderer {
       zx += compact ? 40 : 46;
     }
 
-    if (verified) {
+    const scannedCount = [s.scan.face, s.scan.chest, s.scan.seal].filter(Boolean).length;
+    if (s.isTutorial && verified) {
       const tag = '감식 ×1.25';
       ctx.font = `900 ${compact ? 9 : 10}px ${FONT_SANS}`;
       const tw = ctx.measureText(tag).width + 12;
@@ -1844,12 +1730,12 @@ export class DeskRenderer {
       ctx.textAlign = 'center';
       ctx.fillText(tag, bx + tw / 2, dotY + 0.5);
     } else if (!compact) {
-      const scannedCount = [s.scan.face, s.scan.chest, s.scan.seal].filter(Boolean).length;
+      // v1.3 Neutral scan count ONLY (never light up verified badge early on 1-zone scan!)
       ctx.textAlign = 'right';
       ctx.font = `700 9.5px ${FONT_SANS}`;
-      ctx.fillStyle = scannedCount === 1 ? PALETTE.jade : PALETTE.woodBorder;
-      const hintTxt = scannedCount === 1
-        ? '1곳 더 확인 시 감식 ×1.25'
+      ctx.fillStyle = PALETTE.woodBorder;
+      const hintTxt = scannedCount > 0
+        ? `감식 기록 ${scannedCount}/3`
         : (this.mode === 'daily'
           ? '오늘의 시드 · 사진·거울 대조'
           : '증명사진·거울 대조');
@@ -1881,8 +1767,8 @@ export class DeskRenderer {
     ctx.fillText('관인', 0, sealR * 0.24);
 
     if (isForgedTruth) {
-      ctx.strokeStyle = PALETTE.sealRed;
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(-sealR * 0.85, -sealR * 0.6);
       ctx.lineTo(-4, 0);
@@ -1891,8 +1777,7 @@ export class DeskRenderer {
       ctx.moveTo(sealR * 0.74, -sealR * 0.74);
       ctx.lineTo(-sealR * 0.74, sealR * 0.74);
       ctx.stroke();
-      // Subtle ink blot smear around crack (no answer spoiler badge!)
-      ctx.fillStyle = 'rgba(28, 26, 24, 0.32)';
+      ctx.fillStyle = 'rgba(28, 26, 24, 0.34)';
       ctx.beginPath();
       ctx.arc(-sealR * 0.35, sealR * 0.25, 3.6, 0, Math.PI * 2);
       ctx.fill();
@@ -1916,13 +1801,7 @@ export class DeskRenderer {
     this._drawBoothLayers(ctx, L, true);
     this._drawDeskAndPass(ctx, L, true);
 
-    const isLurker = !!this.soul.lurkerDemon;
-    const lurkerHold = this.soul.scan?.faceHoldSec || 0;
-    const lurkerRevealed = !!this.soul.scan?.lurkerRevealed;
-    const isFakePulse = !!this.soul.fakePulse;
-    const fakeGlitchOn = isFakePulse && ((this.time % 0.8) > 0.50);
-    const hiddenDemon = isLurker && !lurkerRevealed && lurkerHold < 0.72;
-    // v1.2 Neutral warm glass tint (no red/jade color spoiler inside mirror)
+    // v1.3 Neutral warm glass tint (no red/jade color spoiler inside mirror)
     ctx.fillStyle = 'rgba(239, 229, 206, 0.06)';
     ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
 
@@ -1986,6 +1865,9 @@ export class DeskRenderer {
     ctx.globalAlpha = 1;
 
     // v1.2 Lurker focus neutral bronze resonance ring (NO red spoiler shift, NO text chip!)
+    const isLurker = !!this.soul.lurkerDemon;
+    const lurkerHold = this.soul.scan?.faceHoldSec || 0;
+    const lurkerRevealed = !!this.soul.scan?.lurkerRevealed;
     if (isLurker && !lurkerRevealed && lurkerHold > 0.02) {
       const fp = Math.min(1, lurkerHold / 0.9);
       ctx.save();
@@ -2043,8 +1925,8 @@ export class DeskRenderer {
       ctx.globalAlpha = 1;
     }
 
-    ctx.fillStyle = this.fogged ? 'rgba(223, 207, 175, 0.96)' : 'rgba(239, 229, 206, 0.94)';
-    ctx.strokeStyle = this.fogged ? PALETTE.sealRed : PALETTE.brass;
+    ctx.fillStyle = (this.fogged || this.spiritExhausted) ? 'rgba(223, 207, 175, 0.96)' : 'rgba(239, 229, 206, 0.94)';
+    ctx.strokeStyle = (this.fogged || this.spiritExhausted) ? PALETTE.sealRed : PALETTE.brass;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -2061,12 +1943,12 @@ export class DeskRenderer {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.ink;
     ctx.font = `900 ${L.compact ? 9.5 : 10.5}px ${FONT_SERIF}`;
-    ctx.fillText(this.fogged ? '김 서림' : '업경대', 0, -5);
-    ctx.fillStyle = this.fogged ? PALETTE.sealRed : (urgency ? PALETTE.sealRed : PALETTE.jade);
+    ctx.fillText(this.spiritExhausted ? '영력 소진' : (this.fogged ? '김 서림' : '업경대'), 0, -5);
+    ctx.fillStyle = (this.fogged || this.spiritExhausted) ? PALETTE.sealRed : (urgency ? PALETTE.sealRed : PALETTE.jade);
     ctx.font = `800 ${L.compact ? 8 : 8.5}px ${FONT_SANS}`;
-    ctx.fillText(this.fogged ? '회복 중' : '문지르기', 0, 7);
+    ctx.fillText(this.spiritExhausted ? '판정 필요' : (this.fogged ? '회복 중' : '문지르기'), 0, 7);
 
-    if (!this.fogged && !this.soul?.isTutorial) {
+    if (!this.fogged && !this.spiritExhausted && !this.soul?.isTutorial) {
       ctx.globalAlpha = 0.5 + 0.45 * pulse;
       ctx.strokeStyle = urgency ? PALETTE.sealRed : PALETTE.ink;
       ctx.lineWidth = 2;

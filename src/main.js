@@ -124,7 +124,6 @@ const renderer = new DeskRenderer(canvas, {
     } else if (res.fakePulseGlitch && soul && !soul._fakePulseWarned) {
       soul._fakePulseWarned = true;
       audio.fakePulseGlitch();
-      triggerHaptic([16, 18, 16]);
       updateHud();
     }
   },
@@ -146,17 +145,18 @@ const renderer = new DeskRenderer(canvas, {
     audio.mirrorStart();
     hideDayBriefing();
   },
-  onMirrorFogged: () => {
+  onMirrorFogged: (exhausted = false) => {
     audio.mirrorFogged();
     triggerHaptic([20, 20, 20]);
-    showToast('업경대에 김이 서렸습니다! 잠시 손을 떼세요', 'bad');
+    showToast(
+      exhausted ? '이 손님의 업경대 영력이 소진되었습니다! 현재 단서로 심판하세요' : '업경대에 김이 서렸습니다! 잠시 손을 떼세요',
+      'bad',
+    );
   },
-  onAnomalyBell: (kind, bellAllowed) => {
+  onAnomalyBell: (_kind, bellAllowed) => {
     if (bellAllowed) {
-      audio.anomalyPing(kind);
-      triggerHaptic([12]);
-    } else {
-      audio.mirrorStart();
+      audio.anomalyPing();
+      triggerHaptic([10]);
     }
   },
 });
@@ -212,10 +212,20 @@ function updateSpiritHud() {
   if (!fill || !lbl) return;
   const r = renderer.getSpiritRatio();
   fill.style.width = `${Math.round(r * 100)}%`;
-  fill.classList.toggle('fogged', renderer.fogged);
-  fill.classList.toggle('low', !renderer.fogged && r < 0.35);
-  lbl.classList.toggle('fogged', renderer.fogged);
-  lbl.textContent = renderer.fogged ? '김 서림!' : '업경대 영력';
+  const exhausted = !!renderer.spiritExhausted;
+  fill.classList.toggle('fogged', renderer.fogged || exhausted);
+  fill.classList.toggle('low', !renderer.fogged && !exhausted && r < 0.35);
+  lbl.classList.toggle('fogged', renderer.fogged || exhausted);
+  if (exhausted) {
+    lbl.textContent = '영력 소진!';
+  } else if (renderer.fogged) {
+    lbl.textContent = '김 서림!';
+  } else if (renderer.spiritLimited) {
+    const resPct = Math.round(renderer.getSpiritReserveRatio() * 100);
+    lbl.textContent = resPct > 0 ? `영력 · 예비 ${resPct}%` : '예비 소진';
+  } else {
+    lbl.textContent = '업경대 영력';
+  }
 }
 
 function refreshTitleButtons() {
@@ -443,7 +453,7 @@ function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
       META.seenGuides.fakePulse = true;
       saveMeta(META);
       $('briefHdr').textContent = '첫 조우 안내 · 가짜 심박';
-      $('briefTxt').textContent = '청옥 심박인 척 뛰다 0.8초마다 붉게 끊기면 악귀입니다. 얼굴을 확인한 뒤 [지옥행]을 찍으세요!';
+      $('briefTxt').textContent = '심전도가 140 BPM 이상 폭주하거나 불규칙하게 끊기면 가짜 심박입니다. 얼굴이나 추궁으로 확인하세요!';
       $('dayBriefing').classList.add('show');
       clearTimeout(_briefTimer);
       _briefTimer = setTimeout(hideDayBriefing, 5500);
@@ -764,7 +774,7 @@ $('btnBribeAccept').onclick = () => {
   if (r.ok) {
     audio.bribeClink();
     saveGame(S);
-    showToast(`노잣돈 +${r.amount}냥 수락! 환생 찍으면 통과 (감사 위험 ↑)`, '');
+    showToast(`노잣돈 +${r.amount}냥 수락 (감사 위험 ↑ · 증거 확인 필수)`, '');
     updateHud();
   }
 };
@@ -773,7 +783,7 @@ $('btnBribeRefuse').onclick = () => {
   const r = decideBribe(S, 'refuse');
   if (r.ok) {
     saveGame(S);
-    showToast('뇌물 거절! 감식 후 지옥행 찍으면 청렴 수당 지급', 'good');
+    showToast('청탁 거절! 증거대로 심판하면 청렴 수당 지급', 'good');
     updateHud();
   }
 };
@@ -1178,7 +1188,14 @@ window.__desk49 = {
   audio,
   whenAssetsReady: () => renderer.whenAssetsReady(),
   getBailProgress: () => getBailProgress(S),
-  getSpirit: () => ({ spirit: renderer.spirit, maxSpirit: renderer.maxSpirit, fogged: renderer.fogged }),
+  getSpirit: () => ({
+    spirit: renderer.spirit,
+    maxSpirit: renderer.maxSpirit,
+    reserve: renderer.spiritReserve,
+    limited: renderer.spiritLimited,
+    fogged: renderer.fogged,
+    exhausted: renderer.spiritExhausted,
+  }),
   getRushRemaining: () => _rushRemaining,
   interrogate: handleInterrogate,
   startAct2: () => startRun({ mode: 'act2' }),

@@ -232,19 +232,15 @@ export class DeskAudio {
     this.duckBgm(0.5);
   }
 
-  anomalyPing(kind = 'demon') {
+  anomalyPing() {
     const now = performance.now();
     if (now - this._lastPingAt < 450) return;
     this._lastPingAt = now;
     this.unlock();
-    this.duckBgm(0.45);
-    if (kind === 'living') {
-      this._tone({ type: 'sine', freq: 784, dur: 0.14, gain: 0.12 });
-      this._tone({ type: 'sine', freq: 1046, dur: 0.24, gain: 0.10, delay: 0.09 });
-    } else {
-      this._tone({ type: 'triangle', freq: 392, freqEnd: 311, dur: 0.28, gain: 0.14 });
-      this._tone({ type: 'sine', freq: 587, freqEnd: 523, dur: 0.34, gain: 0.09, delay: 0.03 });
-    }
+    this.duckBgm(0.35);
+    // v1.3 Unified neutral bronze chime — never distinguishes living vs demon/forged by pitch!
+    this._tone({ type: 'triangle', freq: 440, dur: 0.22, gain: 0.10, attack: 0.008 });
+    this._tone({ type: 'sine', freq: 660, dur: 0.26, gain: 0.06, attack: 0.01, delay: 0.03 });
   }
 
   stampSlam(verdictId = 'hell') {
@@ -344,11 +340,11 @@ export class DeskAudio {
 
   fakePulseGlitch() {
     const now = performance.now();
-    if (now - this._lastFakeGlitchAt < 750) return;
+    if (now - this._lastFakeGlitchAt < 900) return;
     this._lastFakeGlitchAt = now;
     this.unlock();
-    this._tone({ type: 'sine', freq: 880, dur: 0.07, gain: 0.09, attack: 0.004 });
-    this._tone({ type: 'sawtooth', freq: 128, freqEnd: 62, dur: 0.16, gain: 0.13, attack: 0.003, delay: 0.07 });
-    this._noise({ dur: 0.12, gain: 0.15, bp: 460, q: 2.0, delay: 0.07 });
+    // Subtle neutral ECG static tick/dropout (no red siren warning sound!)
+    this._tone({ type: 'sine', freq: 640, dur: 0.04, gain: 0.06, attack: 0.004 });
+    this._noise({ dur: 0.05, gain: 0.07, bp: 900, q: 1.6, delay: 0.03 });
   }
 }

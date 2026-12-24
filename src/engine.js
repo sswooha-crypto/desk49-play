@@ -244,10 +244,13 @@ export function getMirrorRadius(state) {
 export function getMirrorSpiritStats(state) {
   const lv = state?.upgrades?.wide_mirror || 0;
   const drainPerSec = state?.mode === 'act2' ? Math.round(34 * 1.30) : 34;
+  const limited = state?.mode === 'act2' || state?.mode === 'daily' || (state?.day || 1) >= 2;
   return {
     maxSpirit: ([100, 125, 155, 185][lv] || 100) + (state?.metaBonuses?.maxSpirit || 0),
     drainPerSec,
-    regenPerSec: [28, 35, 44, 54][lv] || 28,
+    regenPerSec: [18, 24, 32, 42][lv] || 18,
+    reserve: limited ? ([40, 80, 130, 190][lv] || 40) : Infinity,
+    limited,
   };
 }
 
@@ -666,6 +669,9 @@ export function recordMirrorScan(state, zone) {
     anomalyTriggered: newlyFound,
     lurkerPending,
     fakePulseGlitch,
+    ecgMode: zone === 'chest' ? (soul.truth.ecgMode || 'flat') : null,
+    bpm: zone === 'chest' ? (soul.truth.bpm || 0) : null,
+    residualEcho: zone === 'chest' ? !!soul.residualEcho : false,
     kind: soul.kind,
     revealTag: soul.truth.revealTag,
   };
@@ -686,7 +692,7 @@ export function decideBribe(state, decision) {
   }
   soul.bribe.decided = 'refuse';
   state.bribesRefused += 1;
-  if ((state.mode || 'act1') === 'act1' && state.day <= 2) {
+  if (!soul.bribe.innocent && (state.mode || 'act1') === 'act1' && state.day <= 2) {
     if (!state.storyFlags) {
       state.storyFlags = {
         bribeRefusedByPowerful: false, bribeRefusedName: '', chain1Done: false,
@@ -745,7 +751,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       expected,
       isBribeAudit: true,
     });
-  } else if (isBribeAccepted && verdictId === 'hell') {
+  } else if (isBribeAccepted && verdictId === 'hell' && expected === 'hell') {
     const clawback = Math.min(state.nyang, soul.bribe.amount);
     state.nyang -= clawback;
     state.dayStats.bribeEarned -= clawback;
@@ -767,12 +773,12 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     payDelta = Math.round(baseRaw * scanMult * mult);
     scanBonus = scanVerified ? Math.max(1, payDelta - Math.round(baseRaw * mult)) : 0;
 
-    // Integrity bonus applies only when culprit is verified via Upgyeongdae scan
-    if (soul.bribe && soul.bribe.decided !== 'accept' && verdictId === 'hell') {
+    // Integrity bonus applies when refusing ANY bribe (culprit or innocent) and stamping the true verdict
+    if (soul.bribe && soul.bribe.decided !== 'accept' && verdictId === expected) {
       if (soul.bribe.decided === null) {
         soul.bribe.decided = 'refuse';
         state.bribesRefused += 1;
-        if ((state.mode || 'act1') === 'act1' && state.day <= 2) {
+        if (!soul.bribe.innocent && (state.mode || 'act1') === 'act1' && state.day <= 2) {
           if (!state.storyFlags) {
             state.storyFlags = {
               bribeRefusedByPowerful: false, bribeRefusedName: '', chain1Done: false,
