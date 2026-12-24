@@ -51,7 +51,7 @@ export const DAY_EDICTS = [
     daysLeft: 7,
     quota: 4,
     title: '착오 입사 통보',
-    shortRule: '업경대로 얼굴·가슴·관인 확인 · 목표 1,500냥',
+    shortRule: '얼굴·가슴·관인 모두 확인 · 목표 1,500냥',
     briefing: '명부 착오로 끌려왔다. 7일 안에 보석금 1,500냥을 못 모으면 여기 정규직으로 눌러앉는다.',
     auditBase: 0.0,
     bribeRate: 0.22,
@@ -517,7 +517,7 @@ export const SPECIAL_SOULS = [
     revealTag: '관인 위조! (벽돌 87회 사기)',
   },
   {
-    id: 'sp_fake_reaper', minDay: 2, kind: 'forged', archetype: 'officer', robeCol: '#2c2927', accentCol: '#B8322A',
+    id: 'sp_fake_reaper', minDay: 1, kind: 'forged', archetype: 'officer', robeCol: '#2c2927', accentCol: '#B8322A',
     name: '사칭범', age: 21, deathDate: SURFACE_TODAY, cause: '야간 순찰 중 급성 심정지',
     visualAnomaly: { type: 'age_face_mismatch', hint: '서류 21세 ↔ 수염 난 중년 관원 얼굴' },
     speech: '어허! 본부 감사관이다. 빨리 환생 창구로 올려보내거라.',
@@ -1497,9 +1497,9 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
     return queue;
   }
 
-  // v0.6.2 FIRST DAY HOOK: Two demon reveals on Day 1 (#1 최빌라 tutorial + #4 기생 홍여울 twist!)
+  // v1.3.1 FIRST DAY SHOWCASE: demon (tutorial) -> normal -> living -> forged (all 4 verdict/clue types on Day 1!)
   if (day === 1) {
-    const d1Order = ['sp_villa_scammer', 'sp_kind_halmoni', 'sp_ramen_gamer', 'sp_gumiho_lady'];
+    const d1Order = ['sp_villa_scammer', 'sp_kind_halmoni', 'sp_ramen_gamer', 'sp_fake_reaper'];
     for (let i = 0; i < d1Order.length; i++) {
       const sid = d1Order[i];
       const sp = SPECIAL_SOULS.find((x) => x.id === sid);

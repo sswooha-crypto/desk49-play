@@ -505,7 +505,7 @@ export class DeskRenderer {
     const mr = this.mirrorRadius;
     const hit = (cx, cy, cr) => Math.hypot(mx - cx, my - cy) <= mr + cr * 0.65;
     return {
-      inFace: hit(L.faceZone.x, L.faceZone.y, L.faceZone.r),
+      inFace: hit(L.faceZone.x, L.faceZone.y, L.faceZone.r) && my < L.chestZone.y - (L.compact ? 14 : 18),
       inChest: hit(L.chestZone.x, L.chestZone.y, L.chestZone.r),
       inSeal: hit(L.sealX, L.sealY, L.sealR + 12),
     };
@@ -1001,7 +1001,9 @@ export class DeskRenderer {
     const lurkerHold = s.scan?.faceHoldSec || 0;
     const lurkerRevealed = !!s.scan?.lurkerRevealed;
     const lurkerAlpha = !isLurker ? 1 : (lurkerRevealed ? 1 : (lurkerHold < 0.72 ? 0 : Math.min(1, (lurkerHold - 0.72) / 0.18)));
-    const demonFullyRevealed = truthMode && s.kind === 'demon' && (!isLurker || lurkerAlpha > 0.5);
+    // v1.3.1 Prevent fakePulse monster mouth from spoiling when mirror is inspecting the chest ECG!
+    const hideFakePulseFace = !!s.fakePulse && this.mirrorY >= L.faceZone.y + (L.compact ? 26 : 36);
+    const demonFullyRevealed = truthMode && s.kind === 'demon' && !hideFakePulseFace && (!isLurker || lurkerAlpha > 0.5);
 
     // Subtle periodic micro-spasm strictly for revealed demons inside mirror (disabled when reduceShake=true)
     let spasmX = 0;
@@ -1019,7 +1021,7 @@ export class DeskRenderer {
 
     const archKey = s.surface.archetype;
     const entry = this.assets.chars[archKey] || this.assets.chars.merchant;
-    const baseImg = (truthMode && s.kind === 'demon' && !isLurker && entry?.truth) ? entry.truth : entry?.surface;
+    const baseImg = (truthMode && s.kind === 'demon' && !isLurker && !hideFakePulseFace && entry?.truth) ? entry.truth : entry?.surface;
 
     if (baseImg) {
       ctx.save();
