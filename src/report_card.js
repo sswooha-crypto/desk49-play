@@ -249,7 +249,7 @@ export function generateReportCardDataUrl(state, isMidPreview = false) {
   // Worst Mistake / Highlight Box
   const highlightTitle = state.mistakes.length > 0 ? '가장 치명적인 오판 / 비리 기록' : '대표 악귀 · 오발송 적발 기록';
   const highlightBody = state.mistakes.length > 0
-    ? `[${state.mistakes[0].day}일차] ${state.mistakes[0].note}`
+    ? `[${state.mistakes[0].day}일차] ${state.mistakes[0].name} — ${state.mistakes[0].clue || state.mistakes[0].note}`
     : (state.caughtHighlights.length > 0
       ? `[${state.caughtHighlights[0].day}일차] ${state.caughtHighlights[0].name} — ${state.caughtHighlights[0].tag}`
       : '단 한 건의 오판도 없는 무결점 근무 기록!');
@@ -267,9 +267,9 @@ export function generateReportCardDataUrl(state, isMidPreview = false) {
   ctx.fillText(highlightTitle, W / 2, 792);
 
   ctx.fillStyle = PALETTE.ink;
-  ctx.font = `800 20px ${FONT_SANS}`;
+  ctx.font = `800 18px ${FONT_SANS}`;
   const hLines = wrapLines(ctx, highlightBody, W - 196, 2);
-  hLines.forEach((ln, idx) => ctx.fillText(ln, W / 2, 826 + idx * 27));
+  hLines.forEach((ln, idx) => ctx.fillText(ln, W / 2, hLines.length === 1 ? 830 : (820 + idx * 24)));
 
   // Bottom Yama Seal Stamp
   ctx.textAlign = 'left';

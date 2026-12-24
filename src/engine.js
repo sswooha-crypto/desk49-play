@@ -708,6 +708,34 @@ export function decideBribe(state, decision) {
   return { ok: true, decision: 'refuse', amount: 0, auditHeat: state.auditHeat };
 }
 
+export function buildMistakeClue(soul, verdictId) {
+  if (!soul) return '증거 재확인이 필요합니다.';
+  if (soul.residualEcho && verdictId === 'return_living') {
+    return `급사 잔향(${soul.truth.bpm || 22} BPM)은 잠시 뛰다 멈추는 정상 망자 → 환생`;
+  }
+  if (soul.fakePulse && verdictId === 'return_living') {
+    return `가짜 심박(${soul.truth.bpm || 156} BPM 폭주·끊김)은 위장 악귀 → 지옥행`;
+  }
+  if (soul.bribe?.innocent && verdictId === 'hell') {
+    return `청탁 봉투를 낸 ${soul.kind === 'living' ? '산 사람 → 이승송환' : '정상 망자 → 환생'}`;
+  }
+  if (soul.lurkerDemon && !soul.scan?.lurkerRevealed) {
+    return '잠복 악귀는 얼굴 0.9초 집중 응시·추궁으로 적발 → 지옥행';
+  }
+  if (soul.kind === 'forged') {
+    const anom = soul.visualAnomaly?.hint ? `${soul.visualAnomaly.hint} · ` : '';
+    return `${anom}관인 균열·변조 날짜 위조범 → 지옥행`;
+  }
+  if (soul.kind === 'demon') {
+    const anom = soul.visualAnomaly?.hint ? `${soul.visualAnomaly.hint} · ` : '';
+    return `${anom}얼굴 투시 본모습 위장 악귀 → 지옥행`;
+  }
+  if (soul.kind === 'living') {
+    return `규칙 심박(${soul.truth.bpm || 74} BPM)이 뛰는 산 사람 → 이승송환`;
+  }
+  return '얼굴·심박·관인 이상 없는 정상 망자 → 환생';
+}
+
 export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
   const soul = getCurrentSoul(state);
   if (!soul || !VERDICTS[verdictId]) {
@@ -734,6 +762,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
   let trustDelta = 0;
   let integrityBonus = 0;
   let note = '';
+  let mistakeClue = '';
 
   const mult = getPayMultiplier(state);
   const cfg = getDayConfig(state.day, state.mode || 'act1');
@@ -856,16 +885,18 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     state.streak = 0;
     trustDelta = -1;
     state.trust = Math.max(0, state.trust + trustDelta);
+    mistakeClue = buildMistakeClue(soul, verdictId);
     state.mistakes.unshift({
       day: state.day,
       name: soul.surface.name,
       note: soul.truth.mistakeNote,
+      clue: mistakeClue,
       verdict: verdictId,
       expected,
       isBribeAudit: false,
     });
     if (state.mistakes.length > 16) state.mistakes.length = 16;
-    note = `오판! ${soul.truth.mistakeNote}`;
+    note = `오판! ${mistakeClue}`;
   }
 
   if (soul.isSpecial && !state.discoveredIds.includes(soul.id)) {
@@ -940,6 +971,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     isBossDefeated,
     trustDelta,
     note,
+    mistakeClue,
     dayFinished,
     ending,
     stampCol: VERDICTS[verdictId].col,

@@ -161,12 +161,12 @@ const renderer = new DeskRenderer(canvas, {
   },
 });
 
-function showToast(msg, tone = '', { belowPlacard = false } = {}) {
+function showToast(msg, tone = '', { belowPlacard = false, durationMs = 2200 } = {}) {
   const el = $('toast');
   el.textContent = msg;
   el.className = `toast show ${tone}${belowPlacard ? ' below-placard' : ''}`;
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), durationMs);
 }
 
 function hideDayBriefing() {
@@ -493,18 +493,16 @@ function renderSummary() {
   sumGrid.appendChild(makeSumBox('감식 / 추궁', `${S.scanVerifiedCount || 0} / ${S.totalInterrogations || 0}`));
 
   const audEl = $('sumAudit');
-  if (ds.auditMsg && ds.cleanMsg) {
+  const dayMistake = ds.wrong > 0
+    ? (S.mistakes || []).find((m) => m.day === S.day && m.clue)
+    : null;
+  const reviewTxt = dayMistake ? `복기: [${dayMistake.name}] ${dayMistake.clue}` : '';
+  const parts = [ds.auditMsg, ds.cleanMsg, reviewTxt].filter(Boolean);
+  if (parts.length > 0) {
     audEl.style.display = 'block';
-    audEl.className = `audit-box${ds.auditCaught ? '' : ' ok'}`;
-    audEl.textContent = `${ds.auditMsg} · ${ds.cleanMsg}`;
-  } else if (ds.auditMsg) {
-    audEl.style.display = 'block';
-    audEl.className = `audit-box${ds.auditCaught ? '' : ' ok'}`;
-    audEl.textContent = ds.auditMsg;
-  } else if (ds.cleanMsg) {
-    audEl.style.display = 'block';
-    audEl.className = 'audit-box ok';
-    audEl.textContent = ds.cleanMsg;
+    const isWarn = ds.auditCaught || (!!reviewTxt && !ds.auditMsg && !ds.cleanMsg);
+    audEl.className = `audit-box${isWarn ? '' : ' ok'}`;
+    audEl.textContent = parts.join(' · ');
   } else {
     audEl.style.display = 'none';
   }
@@ -734,7 +732,7 @@ function handleVerdict(verdictId, { force = false } = {}) {
     if (res.soul.kind === 'demon') audio.wrongDemonLaugh();
     else if (res.soul.kind === 'living') audio.wrongFlatline();
     else audio.judgeWrong();
-    showToast(res.note, 'bad');
+    showToast(res.note, 'bad', { durationMs: 3600 });
   } else {
     renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated });
     audio.judgeOk();
