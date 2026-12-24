@@ -3,7 +3,7 @@
  * Zero DOM dependencies so Node tests can run thousands of cases cleanly.
  */
 
-import { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getDayConfig, getTodayDateKey, UPGRADES, VERDICTS, generateDayQueue } from './data.js';
+import { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getDayConfig, getTodayDateKey, UPGRADES, VERDICTS, generateDayQueue, buildDayLedger } from './data.js';
 
 export { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getTodayDateKey };
 export const SAVE_KEY = 'desk49_save_v1';
@@ -19,7 +19,7 @@ export function createInitialMeta() {
     act2Unlocked: false,
     act2Cleared: false,
     dailyRecords: {},
-    seenGuides: { lurker: false, fakePulse: false },
+    seenGuides: { lurker: false, fakePulse: false, wrongedSpirit: false, possessedLiving: false },
   };
 }
 
@@ -75,7 +75,7 @@ export function syncMetaFromState(meta, state) {
     m.dailyRecords = {};
   }
   if (!m.seenGuides || typeof m.seenGuides !== 'object' || Array.isArray(m.seenGuides)) {
-    m.seenGuides = { lurker: false, fakePulse: false };
+    m.seenGuides = { lurker: false, fakePulse: false, wrongedSpirit: false, possessedLiving: false };
   }
   for (const id of (state?.discoveredIds || [])) {
     if (!m.discoveredIds.includes(id)) m.discoveredIds.push(id);
@@ -146,6 +146,8 @@ export function loadMeta() {
       seenGuides: {
         lurker: !!parsed?.seenGuides?.lurker,
         fakePulse: !!parsed?.seenGuides?.fakePulse,
+        wrongedSpirit: !!parsed?.seenGuides?.wrongedSpirit,
+        possessedLiving: !!parsed?.seenGuides?.possessedLiving,
       },
     };
   } catch {
@@ -182,6 +184,8 @@ export function createInitialState(seed = Date.now() & 0xfffffff, meta = null, o
     totalCorrect: 0,
     totalWrong: 0,
     totalInterrogations: 0,
+    totalPhoneCalls: 0,
+    totalLedgerChecks: 0,
     scanVerifiedCount: 0,
     unscannedStamps: 0,
     bribesAccepted: 0,
@@ -189,6 +193,7 @@ export function createInitialState(seed = Date.now() & 0xfffffff, meta = null, o
     bribesCaught: 0,
     doubleCrosses: 0,
     inspectorDone: false,
+    dayLedger: [],
     storyFlags: {
       bribeRefusedByPowerful: false,
       bribeRefusedName: '',
@@ -284,11 +289,53 @@ export function getBailProgress(state) {
 
 export function isSoulScanVerified(soul) {
   if (!soul || !soul.scan) return false;
+  if (soul.wrongedSpirit) return !!(soul.scan.face && (soul.ledgerChecked || soul.phoneCalled));
+  if (soul.possessedLiving) return !!(soul.scan.chest && (soul.ledgerChecked || soul.phoneCalled));
   if (soul.lurkerDemon) return !!soul.scan.lurkerRevealed;
   if (soul.kind === 'demon') return !!soul.scan.face;
   if (soul.kind === 'living') return !!soul.scan.chest;
   if (soul.kind === 'forged') return !!soul.scan.seal;
-  return [soul.scan.face, soul.scan.chest, soul.scan.seal].filter(Boolean).length >= 2;
+  const checks = [soul.scan.face, soul.scan.chest, soul.scan.seal, !!(soul.ledgerChecked || soul.phoneCalled)].filter(Boolean).length;
+  return checks >= 2;
+}
+
+export function inspectLedger(state) {
+  const soul = getCurrentSoul(state);
+  if (soul) {
+    if (!soul.ledgerChecked) {
+      state.totalLedgerChecks = (state.totalLedgerChecks || 0) + 1;
+    }
+    soul.ledgerChecked = true;
+    soul.scan.everScanned = true;
+  }
+  return {
+    ok: true,
+    ledger: Array.isArray(state?.dayLedger) ? state.dayLedger : [],
+    currentPass: soul ? {
+      name: soul.surface.name,
+      age: soul.surface.age,
+      region: soul.surface.region,
+      cause: soul.surface.cause,
+      sealCode: soul.surface.sealCode,
+    } : null,
+  };
+}
+
+export function callMortalPhone(state) {
+  const soul = getCurrentSoul(state);
+  if (!soul) return { ok: false, reason: 'no_soul' };
+  const alreadyCalled = !!soul.phoneCalled;
+  if (!alreadyCalled) {
+    soul.phoneCalled = true;
+    soul.scan.everScanned = true;
+    state.totalPhoneCalls = (state.totalPhoneCalls || 0) + 1;
+  }
+  return {
+    ok: true,
+    alreadyCalled,
+    callee: soul.phone?.callee || '이승 당직실',
+    line: soul.phone?.line || '신호만 길게 울립니다.',
+  };
 }
 
 export function interrogateSoul(state) {
@@ -593,6 +640,7 @@ export function startDay(state, dayNum = state.day) {
   state.ending = null;
   const seedOrKey = state.mode === 'daily' ? Number(state.dateKey || getTodayDateKey()) : state.seed;
   const q = generateDayQueue(state.day, seedOrKey, state.usedSpecialIds, state.mode || 'act1', state.storyFlags || null);
+  state.dayLedger = buildDayLedger(q, state.day, seedOrKey, state.mode || 'act1');
   state.queue = q;
   state.queueIdx = 0;
   if (state.mode === 'daily') state.dailyLog = [];
@@ -710,6 +758,12 @@ export function decideBribe(state, decision) {
 
 export function buildMistakeClue(soul, verdictId) {
   if (!soul) return '증거 재확인이 필요합니다.';
+  if (soul.wrongedSpirit && verdictId !== 'reincarnate') {
+    return '억울한 원귀는 얼굴이 변이돼도 명부 일치·이승 무죄 확인 대상 → 환생';
+  }
+  if (soul.possessedLiving && verdictId !== 'hell') {
+    return `육신 빙의 악귀(심박 ${soul.truth.bpm || 74} BPM이지만 명부 사망 확정·시체 실종) → 지옥행`;
+  }
   if (soul.residualEcho && verdictId === 'return_living') {
     return `급사 잔향(${soul.truth.bpm || 22} BPM)은 잠시 뛰다 멈추는 정상 망자 → 환생`;
   }
@@ -757,6 +811,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
   let doubleBonus = 0;
   let lurkerBonus = 0;
   let fakePulseBonus = 0;
+  let crossCheckBonus = 0;
   let chainBonus = 0;
   let isBossDefeated = false;
   let trustDelta = 0;
@@ -840,6 +895,11 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       fakePulseBonus = 25;
       state.dayStats.integrityEarned += fakePulseBonus;
     }
+    if ((soul.wrongedSpirit && verdictId === 'reincarnate' && (soul.ledgerChecked || soul.phoneCalled))
+      || (soul.possessedLiving && verdictId === 'hell' && (soul.ledgerChecked || soul.phoneCalled))) {
+      crossCheckBonus = 25;
+      state.dayStats.integrityEarned += crossCheckBonus;
+    }
     if (soul.doubleForged && soul.scan.face && soul.scan.seal) {
       doubleBonus = soul.id === 'sp_blood_tyrant_true' ? 100 : (soul.isBoss ? 60 : 35);
       state.dayStats.integrityEarned += doubleBonus;
@@ -858,7 +918,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       }
     }
 
-    const extraEarned = integrityBonus + rushBonus + doubleBonus + lurkerBonus + fakePulseBonus + chainBonus;
+    const extraEarned = integrityBonus + rushBonus + doubleBonus + lurkerBonus + fakePulseBonus + crossCheckBonus + chainBonus;
     state.nyang += payDelta + extraEarned;
     state.dayStats.payEarned += payDelta;
 
@@ -868,6 +928,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     if (rushBonus > 0) extras.push(`신속 +${rushBonus}`);
     if (lurkerBonus > 0) extras.push(`잠복적발 +${lurkerBonus}`);
     if (fakePulseBonus > 0) extras.push(`가짜심박 +${fakePulseBonus}`);
+    if (crossCheckBonus > 0) extras.push(`교차감식 +${crossCheckBonus}`);
     if (doubleBonus > 0) extras.push(soul.isBoss ? `마왕 이중적발 +${doubleBonus}` : `이중적발 +${doubleBonus}`);
     if (chainBonus > 0) extras.push(soul.chainId === 'chain2_family' ? `유가족 사례 +${chainBonus}` : `보복 저지 +${chainBonus}`);
     const extraTag = extras.length ? ` (${extras.join(' · ')})` : '';
@@ -967,6 +1028,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     doubleBonus,
     lurkerBonus,
     fakePulseBonus,
+    crossCheckBonus,
     chainBonus,
     isBossDefeated,
     trustDelta,
@@ -1293,6 +1355,9 @@ export function loadGame() {
     if (typeof parsed.scanVerifiedCount !== 'number') parsed.scanVerifiedCount = 0;
     if (typeof parsed.unscannedStamps !== 'number') parsed.unscannedStamps = 0;
     if (typeof parsed.totalInterrogations !== 'number') parsed.totalInterrogations = 0;
+    if (typeof parsed.totalPhoneCalls !== 'number') parsed.totalPhoneCalls = 0;
+    if (typeof parsed.totalLedgerChecks !== 'number') parsed.totalLedgerChecks = 0;
+    if (!Array.isArray(parsed.dayLedger)) parsed.dayLedger = [];
     if (typeof parsed.inspectorDone !== 'boolean') parsed.inspectorDone = false;
     if (!parsed.storyFlags || typeof parsed.storyFlags !== 'object') {
       parsed.storyFlags = {

@@ -347,4 +347,21 @@ export class DeskAudio {
     this._tone({ type: 'sine', freq: 640, dur: 0.04, gain: 0.06, attack: 0.004 });
     this._noise({ dur: 0.05, gain: 0.07, bp: 900, q: 1.6, delay: 0.03 });
   }
+
+  ledgerFlip() {
+    this.unlock();
+    this._noise({ dur: 0.11, gain: 0.14, bp: 1400, q: 0.8 });
+    this._tone({ type: 'triangle', freq: 210, freqEnd: 130, dur: 0.055, gain: 0.09, attack: 0.003, delay: 0.04 });
+  }
+
+  phoneCall() {
+    this.unlock();
+    this.duckBgm(0.6);
+    // Receiver click + two concise retro Korean dial/ring pulses
+    this._noise({ dur: 0.035, gain: 0.16, bp: 1100, q: 1.8 });
+    this._tone({ type: 'sine', freq: 440, dur: 0.11, gain: 0.08, attack: 0.005, delay: 0.06 });
+    this._tone({ type: 'sine', freq: 480, dur: 0.11, gain: 0.06, attack: 0.005, delay: 0.06 });
+    this._tone({ type: 'sine', freq: 440, dur: 0.11, gain: 0.08, attack: 0.005, delay: 0.23 });
+    this._tone({ type: 'sine', freq: 480, dur: 0.11, gain: 0.06, attack: 0.005, delay: 0.23 });
+  }
 }

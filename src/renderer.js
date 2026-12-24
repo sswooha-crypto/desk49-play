@@ -519,7 +519,7 @@ export class DeskRenderer {
     if (inChest && this.onScanZone) this.onScanZone('chest');
     if (inSeal && this.onScanZone) this.onScanZone('seal');
 
-    const demonRevealed = this.soul.kind === 'demon' && (!this.soul.lurkerDemon || !!this.soul.scan.lurkerRevealed);
+    const demonRevealed = this.soul.kind === 'demon' && !this.soul.possessedLiving && (!this.soul.lurkerDemon || !!this.soul.scan.lurkerRevealed);
     const anomalyHit =
       (inFace && demonRevealed ? 'demon' : null) ||
       (inChest && this.soul.kind === 'living' ? 'living' : null) ||
@@ -1001,11 +1001,14 @@ export class DeskRenderer {
     const lurkerHold = s.scan?.faceHoldSec || 0;
     const lurkerRevealed = !!s.scan?.lurkerRevealed;
     const lurkerAlpha = !isLurker ? 1 : (lurkerRevealed ? 1 : (lurkerHold < 0.72 ? 0 : Math.min(1, (lurkerHold - 0.72) / 0.18)));
-    // v1.3.1 Prevent fakePulse monster mouth from spoiling when mirror is inspecting the chest ECG!
-    const hideFakePulseFace = !!s.fakePulse && this.mirrorY >= L.faceZone.y + (L.compact ? 26 : 36);
-    const demonFullyRevealed = truthMode && s.kind === 'demon' && !hideFakePulseFace && (!isLurker || lurkerAlpha > 0.5);
+    // v1.3.1/v2.0 Prevent fakePulse/possessedLiving monster peek when inspecting chest ECG!
+    const hideMonsterFaceOnChest = (!!s.fakePulse || !!s.possessedLiving) && this.mirrorY >= L.faceZone.y + (L.compact ? 26 : 36);
+    const showTruthFace = truthMode && !hideMonsterFaceOnChest && (
+      (s.kind === 'demon' && !s.possessedLiving) || !!s.wrongedSpirit
+    );
+    const demonFullyRevealed = showTruthFace && (!isLurker || lurkerAlpha > 0.5);
 
-    // Subtle periodic micro-spasm strictly for revealed demons inside mirror (disabled when reduceShake=true)
+    // Subtle periodic micro-spasm strictly for revealed distorted faces inside mirror (disabled when reduceShake=true)
     let spasmX = 0;
     let spasmY = 0;
     if (demonFullyRevealed && !this.reduceShake) {
@@ -1021,7 +1024,7 @@ export class DeskRenderer {
 
     const archKey = s.surface.archetype;
     const entry = this.assets.chars[archKey] || this.assets.chars.merchant;
-    const baseImg = (truthMode && s.kind === 'demon' && !isLurker && !hideFakePulseFace && entry?.truth) ? entry.truth : entry?.surface;
+    const baseImg = (showTruthFace && !isLurker && entry?.truth) ? entry.truth : entry?.surface;
 
     if (baseImg) {
       ctx.save();
@@ -1642,10 +1645,11 @@ export class DeskRenderer {
     drawFieldRule(bodyTop + (compact ? 18 : 24));
 
     const yDate = bodyTop + rowGap;
+    const codeSuffix = s.surface.sealCode ? ` · #${s.surface.sealCode}` : '';
     ctx.fillStyle = PALETTE.woodBorder;
     ctx.font = `700 ${compact ? 9.5 : 11}px ${FONT_SERIF}`;
     ctx.fillText('사망', tx, yDate + 2);
-    ctx.font = `800 ${compact ? 12.5 : 14.5}px ${FONT_SANS}`;
+    ctx.font = `800 ${compact ? 11.5 : 13.5}px ${FONT_SANS}`;
 
     if (truthMode && s.truth.sealForged) {
       // Neutral wood-brown strikethrough & ink forged date — player must actually read the mismatch!
@@ -1659,12 +1663,12 @@ export class DeskRenderer {
       ctx.lineTo(tx + 36 + dw, yDate + 7);
       ctx.stroke();
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = `800 ${compact ? 9.5 : 11}px ${FONT_SANS}`;
+      ctx.font = `800 ${compact ? 9.5 : 10.5}px ${FONT_SANS}`;
       const rawDate = String(s.truth.trueDate || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
-      ctx.fillText(rawDate, tx + 34, yDate + (compact ? 13 : 16));
+      ctx.fillText(`${rawDate}${codeSuffix}`, tx + 34, yDate + (compact ? 13 : 16));
     } else {
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(s.surface.deathDate, tx + 34, yDate);
+      ctx.fillText(`${s.surface.deathDate}${codeSuffix}`, tx + 34, yDate);
     }
     drawFieldRule(yDate + (truthMode && s.truth.sealForged ? (compact ? 24 : 31) : (compact ? 17 : 23)));
 
@@ -1673,10 +1677,11 @@ export class DeskRenderer {
     ctx.font = `700 ${compact ? 9.5 : 11}px ${FONT_SERIF}`;
     ctx.fillText('사인', tx, yCause + 2);
     ctx.fillStyle = PALETTE.ink;
-    ctx.font = `800 ${compact ? 11 : 13}px ${FONT_SANS}`;
-    const cLines = wrapText(ctx, s.surface.cause, textMaxW - 32, 2);
+    ctx.font = `800 ${compact ? 10.5 : 12}px ${FONT_SANS}`;
+    const regionCause = s.surface.region ? `[${s.surface.region}] ${s.surface.cause}` : s.surface.cause;
+    const cLines = wrapText(ctx, regionCause, textMaxW - 32, 2);
     cLines.forEach((ln, idx) => {
-      ctx.fillText(ln, tx + 34, yCause + idx * (compact ? 13 : 16));
+      ctx.fillText(ln, tx + 34, yCause + idx * (compact ? 12 : 15));
     });
 
     // Bottom miniature scan-evidence ledger strip

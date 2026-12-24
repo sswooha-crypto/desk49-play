@@ -466,17 +466,179 @@
 
     .interrogate-btn {
       flex: 0 0 auto;
-      padding: 4px 10px;
+      padding: 4px 8px;
       border-radius: 3px;
       border: 1.8px solid var(--ink);
       background: var(--hanji-light);
       color: var(--seal-red);
       font-family: var(--font-serif);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 900;
       cursor: pointer;
       box-shadow: 0 2px 0 var(--wood-border);
       white-space: nowrap;
+    }
+
+    .tool-btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 0 0 auto;
+    }
+
+    .tool-btn {
+      flex: 0 0 auto;
+      padding: 4px 8px;
+      border-radius: 3px;
+      border: 1.8px solid var(--ink);
+      background: var(--hanji-shade);
+      color: var(--ink);
+      font-family: var(--font-serif);
+      font-size: 10.5px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 2px 0 var(--wood-border);
+      white-space: nowrap;
+    }
+
+    .tool-btn.phone {
+      background: var(--jade);
+      color: var(--hanji-light);
+    }
+
+    .tool-btn.checked {
+      border-color: var(--jade);
+      background: var(--hanji-light);
+      color: var(--jade);
+    }
+
+    .tool-btn:active:not(:disabled) {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 var(--wood-border);
+    }
+
+    .tool-btn:disabled {
+      color: var(--wood-border);
+      border-color: var(--wood-border);
+      background: var(--hanji-shade);
+      box-shadow: none;
+      cursor: default;
+    }
+
+    /* v2.0 Mortal Phone Transcript Slip (sits cleanly near top booth seam, never overlaps bribe banner or pass card) */
+    .phone-slip {
+      position: absolute;
+      top: 30px;
+      left: 8px;
+      right: 8px;
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      padding: 7px 26px 7px 10px;
+      border-radius: 4px;
+      background: rgba(248, 242, 228, 0.97);
+      border: 2px solid var(--ink);
+      border-left: 5px solid var(--jade);
+      box-shadow: 0 4px 12px rgba(28, 26, 24, 0.38);
+      z-index: 15;
+    }
+
+    .phone-slip.open { display: flex; }
+
+    .phone-slip-hdr {
+      font-family: var(--font-serif);
+      font-size: 10.5px;
+      font-weight: 900;
+      color: var(--jade);
+    }
+
+    .phone-slip-txt {
+      font-size: 11px;
+      line-height: 1.38;
+      font-weight: 700;
+      color: var(--ink);
+      word-break: keep-all;
+    }
+
+    .phone-slip-close {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      width: 20px;
+      height: 20px;
+      border: none;
+      background: transparent;
+      color: var(--wood-border);
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    /* v2.0 Day Death Ledger Drawer */
+    .ledger-current {
+      background: var(--hanji-light);
+      border: 2px solid var(--ink);
+      border-left: 5px solid var(--brass);
+      border-radius: 3px;
+      padding: 7px 9px;
+      font-size: 11px;
+      line-height: 1.42;
+      color: var(--ink);
+      word-break: keep-all;
+    }
+
+    .ledger-current b {
+      font-family: var(--font-serif);
+      color: var(--desk);
+      margin-right: 4px;
+    }
+
+    .ledger-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 50dvh;
+      overflow-y: auto;
+    }
+
+    .ledger-row {
+      padding: 7px 9px;
+      border-radius: 3px;
+      background: var(--hanji-light);
+      border: 1.5px solid var(--wood-border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 10.5px;
+      color: var(--ink);
+    }
+
+    .ledger-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 900;
+    }
+
+    .ledger-code {
+      font-family: var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      color: var(--seal-red);
+      background: var(--hanji);
+      border: 1px solid var(--wood-border);
+      border-radius: 2px;
+      padding: 0 5px;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .ledger-row-sub {
+      color: var(--wood-border);
+      font-size: 10px;
+      font-weight: 700;
+      word-break: keep-all;
     }
 
     .interrogate-btn:active:not(:disabled) {
@@ -1207,7 +1369,7 @@
       .desk-tools { padding: 3px 8px; }
       .spirit-label { font-size: 9.5px; }
       .spirit-track { height: 6px; }
-      .interrogate-btn { padding: 2px 8px; font-size: 10px; }
+      .interrogate-btn, .tool-btn { padding: 2px 6px; font-size: 10px; }
       .stamp-dock { grid-template-columns: 40px repeat(3, 1fr); padding: 4px 7px 5px; gap: 5px; }
       .inkpad { width: 36px; height: 36px; }
       .inkpad-inner { width: 24px; height: 24px; font-size: 10.5px; }
@@ -1267,6 +1429,12 @@
 
       <div class="toast" id="toast"></div>
 
+      <div class="phone-slip" id="phoneSlip" role="status" aria-live="polite">
+        <div class="phone-slip-hdr" id="phoneSlipHdr">이승 확인 전화</div>
+        <div class="phone-slip-txt" id="phoneSlipTxt"></div>
+        <button class="phone-slip-close" id="btnClosePhone" aria-label="녹취 닫기">×</button>
+      </div>
+
       <div class="bribe-banner" id="bribeBanner">
         <div class="bribe-copy">
           <div class="bribe-title" id="bribeTitle">노잣돈 봉투 제시</div>
@@ -1279,15 +1447,19 @@
       </div>
     </main>
 
-    <!-- v0.3 Compact Desk Tool Bar: Upgyeongdae Spirit Bar + Interrogate Button -->
+    <!-- v2.0 Compact Desk Tool Bar: Mirror Spirit + Ledger + Mortal Phone + Interrogate -->
     <div class="desk-tools">
       <div class="spirit-wrap">
-        <span class="spirit-label" id="spiritLabel">업경대 영력</span>
+        <span class="spirit-label" id="spiritLabel">영력</span>
         <div class="spirit-track">
           <div class="spirit-fill" id="spiritFill"></div>
         </div>
       </div>
-      <button class="interrogate-btn" id="btnInterrogate">추궁하기</button>
+      <div class="tool-btns">
+        <button class="tool-btn" id="btnLedger" title="당일 사망 예정자 명부 (W)">명부</button>
+        <button class="tool-btn phone" id="btnPhone" title="이승 확인 전화 (E)">전화</button>
+        <button class="interrogate-btn" id="btnInterrogate" title="추궁하기 (Q)">추궁</button>
+      </div>
     </div>
 
     <!-- Bottom Physical Wooden Stamp Rack & Vermilion Inkpad -->
@@ -1406,6 +1578,19 @@
       </div>
     </section>
 
+    <!-- v2.0 Day Death Ledger Drawer -->
+    <section class="overlay" id="ovLedger" role="dialog" aria-modal="true" aria-labelledby="ledgerTitle">
+      <div class="clipboard">
+        <div class="panel-hdr">
+          <h2 class="panel-title" id="ledgerTitle">당일 저승 명부</h2>
+          <button class="wood-btn" id="btnCloseLedger" title="닫기">닫기</button>
+        </div>
+        <div class="ledger-current" id="ledgerCurrentPass"></div>
+        <div class="setting-desc">통행증의 성명 · 나이 · 거주지 · #관인코드 4자리가 명부와 정확히 일치하는지 직접 대조하세요.</div>
+        <div class="ledger-list" id="ledgerList"></div>
+      </div>
+    </section>
+
     <!-- Codex & Rules Clipboard -->
     <section class="overlay" id="ovCodex">
       <div class="clipboard">
@@ -1415,17 +1600,14 @@
         </div>
         <div class="meta-box" id="codexMeta"></div>
         <div style="font-size:11px;line-height:1.5;color:var(--ink);background:var(--hanji-light);border:1.5px solid var(--wood-border);border-radius:3px;padding:8px 9px;">
-          <b style="color:var(--seal-red);font-family:var(--font-serif);">증명사진 · 심전도 · 교차 추리 규칙:</b><br/>
-          · <b>통행증 흑백 사진</b>: 얼굴 도용 · 안경/흉터/점 불일치 · 좌우 반전·시선 · 창구 뒤 기형 그림자<br/>
-          · <b>심전도(가슴 스캔) 4종</b>: 모두 같은 먹색 파형입니다.<br/>
-          &nbsp;&nbsp;- 일직선 <b>0 BPM</b>: 일반 망자 · 악귀 · 위조<br/>
-          &nbsp;&nbsp;- 급사 잔향 <b>18~26 BPM</b>: 1번 약하게 뛰다 평탄화 → 정상 망자<br/>
-          &nbsp;&nbsp;- 규칙 <b>64~86 BPM</b>: 안정된 산 사람 → 이승송환<br/>
-          &nbsp;&nbsp;- 폭주·끊김 <b>142~168 BPM</b>: 가짜 심박 → 얼굴·추궁 확인<br/>
-          · <b>청탁 봉투 주의</b>: 정상·산 사람도 노잣돈을 건넬 수 있어, 봉투만으로 지옥행 찍으면 오판<br/>
-          · <b>위조범 얼굴 주의</b>: 얼굴이 평범하므로 관인·날짜·사진을 대조<br/>
-          · <b>한정 영력(2일차+)</b>: 사진·사인·추궁으로 먼저 용의 부위를 좁히세요<br/>
-          · <b>잠복 악귀</b>(4일차+): 얼굴 0.9초 응시(청동 링)·추궁 · 감식 <b>×1.25</b>
+          <b style="color:var(--seal-red);font-family:var(--font-serif);">v2.0 창구 3도구 교차 추리 규칙:</b><br/>
+          · <b>① 업경대</b>: 얼굴·심박(먹색 4종)·관인 1차 확인 (거울만으로 확정 금지!)<br/>
+          · <b>② 당일 명부</b>: 성명·나이·거주지·<b>#관인코드 4자리</b> 일치 여부 대조<br/>
+          · <b>③ 이승전화</b>: 손님당 1회 무료, 병원·경찰·가족 현장 증언 청취<br/>
+          · <b>억울한 원귀</b>: 거울엔 악귀처럼 변이돼도 <b>명부 일치 + 무죄 증언</b> → <b>환생</b><br/>
+          · <b>육신 빙의 악귀</b>: 심박 <b>66~84 BPM</b> 정상 파형이지만 <b>명부 사망 확정 + 시체 실종</b> → <b>지옥행</b><br/>
+          · <b>심전도 4종</b>: 0 BPM(무맥) / 18~26 BPM(급사 잔향·정상) / 64~86 BPM(산사람 또는 빙의 악귀!) / 142~168 BPM(가짜 심박·악귀)<br/>
+          · <b>청탁 봉투·위조·잠복</b>: 봉투만으로 지옥행 금지 · 사진/관인 대조 · 잠복 0.9초 응시 · 교차감식 <b>+25냥</b>
         </div>
         <div class="codex-list" id="codexList"></div>
       </div>
@@ -1478,6 +1660,8 @@
             <div class="shortcut-item"><kbd>1</kbd><span>지옥행 도장</span></div>
             <div class="shortcut-item"><kbd>2</kbd><span>환생 도장</span></div>
             <div class="shortcut-item"><kbd>3</kbd><span>이승송환 도장</span></div>
+            <div class="shortcut-item"><kbd>W</kbd><span>당일 명부</span></div>
+            <div class="shortcut-item"><kbd>E</kbd><span>이승전화</span></div>
             <div class="shortcut-item"><kbd>Q</kbd><span>추궁하기</span></div>
             <div class="shortcut-item"><kbd>R</kbd><span>업경대 리셋</span></div>
             <div class="shortcut-item"><kbd>Esc</kbd><span>모달 닫기</span></div>
@@ -1492,7 +1676,7 @@
           </div>
         </div>
         <div class="setting-desc" style="text-align:center;">
-          버전 v1.3.2 · 오프라인 완결판 · 모든 데이터는 이 기기(localStorage)에만 저장됩니다.
+          버전 v2.0.0 · 오프라인 완결판 · 모든 데이터는 이 기기(localStorage)에만 저장됩니다.
         </div>
       </div>
     </section>

@@ -9,6 +9,7 @@ import {
   createInitialState, startDay, getCurrentSoul, recordMirrorScan, advanceLurkerFocus, decideBribe,
   submitVerdict, buyUpgrade, enterEndlessMode, getMirrorRadius, getMirrorSpiritStats,
   getAccuracy, getEndingInfo, getBailProgress, interrogateSoul, timeoutRushSoul,
+  inspectLedger, callMortalPhone,
   shouldTriggerInspector, getInspectorEvent, resolveInspectorEvent,
   shouldTriggerDay6Chain, getDay6ChainEvent, resolveDay6ChainEvent,
   loadMeta, saveMeta, syncMetaFromState, getMetaBonuses,
@@ -203,7 +204,7 @@ function pulseInkpad() {
 }
 
 function anyOverlayOpen() {
-  return ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings'].some((id) => $(id).classList.contains('open'));
+  return ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger'].some((id) => $(id).classList.contains('open'));
 }
 
 function updateSpiritHud() {
@@ -217,14 +218,14 @@ function updateSpiritHud() {
   fill.classList.toggle('low', !renderer.fogged && !exhausted && r < 0.35);
   lbl.classList.toggle('fogged', renderer.fogged || exhausted);
   if (exhausted) {
-    lbl.textContent = '영력 소진!';
+    lbl.textContent = '소진';
   } else if (renderer.fogged) {
-    lbl.textContent = '김 서림!';
+    lbl.textContent = '김서림';
   } else if (renderer.spiritLimited) {
     const resPct = Math.round(renderer.getSpiritReserveRatio() * 100);
-    lbl.textContent = resPct > 0 ? `영력 · 예비 ${resPct}%` : '예비 소진';
+    lbl.textContent = resPct > 0 ? `영력 ${resPct}%` : '예비0';
   } else {
-    lbl.textContent = '업경대 영력';
+    lbl.textContent = '영력';
   }
 }
 
@@ -323,13 +324,26 @@ function updateHud() {
   }
 
   const iBtn = $('btnInterrogate');
+  const lBtn = $('btnLedger');
+  const pBtn = $('btnPhone');
   const maxI = soul?.maxInterrogations || 1;
   const cntI = soul?.interrogateCount || 0;
-  const canInterrogate = !!soul && cntI < maxI && !_stampBusy && S.phase === 'playing';
+  const canUseTool = !!soul && !_stampBusy && S.phase === 'playing';
+  const canInterrogate = canUseTool && cntI < maxI;
   iBtn.disabled = !canInterrogate;
-  if (!soul || cntI >= maxI) iBtn.textContent = '추궁 완료';
-  else if (maxI >= 2) iBtn.textContent = `${cntI + 1}차 추궁`;
-  else iBtn.textContent = '추궁하기';
+  if (!soul || cntI >= maxI) iBtn.textContent = '추궁끝';
+  else if (maxI >= 2) iBtn.textContent = `추궁${cntI + 1}`;
+  else iBtn.textContent = '추궁';
+  if (lBtn) {
+    lBtn.disabled = !canUseTool;
+    lBtn.classList.toggle('checked', !!soul?.ledgerChecked);
+    lBtn.textContent = soul?.ledgerChecked ? '명부✓' : '명부';
+  }
+  if (pBtn) {
+    pBtn.disabled = !canUseTool;
+    pBtn.classList.toggle('checked', !!soul?.phoneCalled);
+    pBtn.textContent = soul?.phoneCalled ? '녹취' : '전화';
+  }
 
   const stampDisabled = _stampBusy || S.phase !== 'playing' || !soul;
   $('btnHell').disabled = stampDisabled;
@@ -342,15 +356,77 @@ function updateHud() {
 }
 
 function openOverlay(id) {
-  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings'].forEach((k) => {
+  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger'].forEach((k) => {
     $(k).classList.toggle('open', k === id);
   });
 }
 
 function closeOverlays() {
-  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings'].forEach((k) => {
+  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger'].forEach((k) => {
     $(k).classList.remove('open');
   });
+}
+
+function hidePhoneSlip() {
+  const slip = $('phoneSlip');
+  if (slip) slip.classList.remove('open');
+}
+
+function openLedgerModal() {
+  if (_stampBusy || S.phase !== 'playing') return;
+  const soul = getCurrentSoul(S);
+  if (!soul) return;
+  hideDayBriefing();
+  audio.unlock();
+  audio.ledgerFlip();
+  triggerHaptic([8]);
+  const res = inspectLedger(S);
+  const curEl = $('ledgerCurrentPass');
+  curEl.replaceChildren();
+  const p = res.currentPass;
+  if (p) {
+    curEl.appendChild(makeEl('b', '', '현재 통행증'));
+    curEl.appendChild(document.createTextNode(`${p.name} (${p.age}세) · [${p.region}] · #${p.sealCode} · ${p.cause}`));
+  }
+  const listEl = $('ledgerList');
+  listEl.replaceChildren();
+  if (!res.ledger.length) {
+    listEl.appendChild(makeEl('div', 'ledger-row-sub', '오늘 사망 예정 명부가 비어 있습니다.'));
+  } else {
+    for (const row of res.ledger) {
+      const card = makeEl('div', 'ledger-row');
+      const top = makeEl('div', 'ledger-row-top');
+      top.appendChild(makeEl('span', '', `${row.name} (${row.age}세) · ${row.region}`));
+      top.appendChild(makeEl('span', 'ledger-code', `#${row.sealCode}`));
+      card.appendChild(top);
+      card.appendChild(makeEl('div', 'ledger-row-sub', `${row.statusNote} · ${row.cause}`));
+      listEl.appendChild(card);
+    }
+  }
+  saveGame(S);
+  updateHud();
+  openOverlay('ovLedger');
+}
+
+function handlePhoneCall() {
+  if (_stampBusy || S.phase !== 'playing') return;
+  const soul = getCurrentSoul(S);
+  if (!soul) return;
+  hideDayBriefing();
+  audio.unlock();
+  const res = callMortalPhone(S);
+  if (!res.ok) return;
+  if (!res.alreadyCalled) {
+    audio.phoneCall();
+    triggerHaptic([14, 24, 14]);
+  } else {
+    audio.ledgerFlip();
+  }
+  $('phoneSlipHdr').textContent = `이승 확인 전화 · ${res.callee}`;
+  $('phoneSlipTxt').textContent = `"${res.line}"`;
+  $('phoneSlip').classList.add('open');
+  saveGame(S);
+  updateHud();
 }
 
 function openSettingsModal() {
@@ -395,6 +471,7 @@ function openInspectorModal(kind = 'day5') {
 }
 
 function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
+  hidePhoneSlip();
   if (!skipInspector && shouldTriggerInspector(S)) {
     openInspectorModal('day5');
     return;
@@ -439,9 +516,25 @@ function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
       showToast(`긴급 민원! ${soul.rushTimerSec}초 안에 심판 시 +20냥`, 'bad', { belowPlacard: true });
     }
     if (!META.seenGuides || typeof META.seenGuides !== 'object') {
-      META.seenGuides = { lurker: false, fakePulse: false };
+      META.seenGuides = { lurker: false, fakePulse: false, wrongedSpirit: false, possessedLiving: false };
     }
-    if (soul.lurkerDemon && !META.seenGuides.lurker) {
+    if (soul.wrongedSpirit && !META.seenGuides.wrongedSpirit) {
+      META.seenGuides.wrongedSpirit = true;
+      saveMeta(META);
+      $('briefHdr').textContent = '첫 조우 안내 · 억울한 원귀';
+      $('briefTxt').textContent = '얼굴이 악귀처럼 변이돼도 죄 없는 피해자일 수 있습니다. [명부]와 [전화]로 무죄 확인 후 [환생] 도장을 찍으세요!';
+      $('dayBriefing').classList.add('show');
+      clearTimeout(_briefTimer);
+      _briefTimer = setTimeout(hideDayBriefing, 5600);
+    } else if (soul.possessedLiving && !META.seenGuides.possessedLiving) {
+      META.seenGuides.possessedLiving = true;
+      saveMeta(META);
+      $('briefHdr').textContent = '첫 조우 안내 · 육신 빙의 악귀';
+      $('briefTxt').textContent = '심박이 66~84 BPM으로 정상처럼 뛰어도 [명부] 사망 확정 · [전화] 시체 실종이면 빙의 악귀입니다!';
+      $('dayBriefing').classList.add('show');
+      clearTimeout(_briefTimer);
+      _briefTimer = setTimeout(hideDayBriefing, 5600);
+    } else if (soul.lurkerDemon && !META.seenGuides.lurker) {
       META.seenGuides.lurker = true;
       saveMeta(META);
       $('briefHdr').textContent = '첫 조우 안내 · 잠복 악귀';
@@ -712,6 +805,7 @@ function handleVerdict(verdictId, { force = false } = {}) {
   }
 
   hideDayBriefing();
+  hidePhoneSlip();
   pulseInkpad();
   audio.unlock();
   const res = submitVerdict(S, verdictId, { rushRemainingSec: _rushRemaining });
@@ -763,6 +857,10 @@ $('btnHell').onclick = () => handleVerdict('hell');
 $('btnReinc').onclick = () => handleVerdict('reincarnate');
 $('btnLiving').onclick = () => handleVerdict('return_living');
 $('btnInterrogate').onclick = handleInterrogate;
+$('btnLedger').onclick = openLedgerModal;
+$('btnCloseLedger').onclick = () => $('ovLedger').classList.remove('open');
+$('btnPhone').onclick = handlePhoneCall;
+$('btnClosePhone').onclick = hidePhoneSlip;
 
 $('edictBar').onclick = () => showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 4500);
 $('dayBriefing').onclick = hideDayBriefing;
@@ -1094,11 +1192,17 @@ window.addEventListener('keydown', (ev) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
   if (ev.key === 'Escape') {
-    if ($('ovSettings').classList.contains('open')) {
+    if ($('ovLedger').classList.contains('open')) {
+      $('ovLedger').classList.remove('open');
+      ev.preventDefault();
+    } else if ($('ovSettings').classList.contains('open')) {
       $('ovSettings').classList.remove('open');
       ev.preventDefault();
     } else if ($('ovCodex').classList.contains('open')) {
       $('ovCodex').classList.remove('open');
+      ev.preventDefault();
+    } else if ($('phoneSlip').classList.contains('open')) {
+      hidePhoneSlip();
       ev.preventDefault();
     } else if ($('ovEnding').classList.contains('open') && _midReportMode) {
       renderSummary();
@@ -1118,6 +1222,12 @@ window.addEventListener('keydown', (ev) => {
   } else if (ev.key === '3') {
     ev.preventDefault();
     handleVerdict('return_living');
+  } else if (k === 'w') {
+    ev.preventDefault();
+    openLedgerModal();
+  } else if (k === 'e') {
+    ev.preventDefault();
+    handlePhoneCall();
   } else if (k === 'q') {
     ev.preventDefault();
     handleInterrogate();
@@ -1196,6 +1306,10 @@ window.__desk49 = {
   }),
   getRushRemaining: () => _rushRemaining,
   interrogate: handleInterrogate,
+  openLedger: openLedgerModal,
+  closeLedger: () => $('ovLedger').classList.remove('open'),
+  callPhone: handlePhoneCall,
+  getLedger: () => S.dayLedger,
   startAct2: () => startRun({ mode: 'act2' }),
   startDaily: (dateKey = getTodayDateKey()) => startRun({ mode: 'daily', dateKey }),
   advanceLurker: (sec = 0.95) => {
