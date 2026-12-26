@@ -519,7 +519,7 @@ export class DeskRenderer {
     if (inChest && this.onScanZone) this.onScanZone('chest');
     if (inSeal && this.onScanZone) this.onScanZone('seal');
 
-    const demonRevealed = this.soul.kind === 'demon' && !this.soul.possessedLiving && (!this.soul.lurkerDemon || !!this.soul.scan.lurkerRevealed);
+    const demonRevealed = this.soul.kind === 'demon' && !this.soul.possessedLiving && !this.soul.wantedCulprit && (!this.soul.lurkerDemon || !!this.soul.scan.lurkerRevealed);
     const anomalyHit =
       (inFace && demonRevealed ? 'demon' : null) ||
       (inChest && this.soul.kind === 'living' ? 'living' : null) ||
@@ -966,9 +966,10 @@ export class DeskRenderer {
       const cntI = this.soul.interrogateCount || 0;
       const isReply = cntI > 0;
       const displayTxt = isReply
-        ? (cntI >= 3 && this.soul.interrogate3
-          ? this.soul.interrogate3.reply
-          : (cntI >= 2 && this.soul.interrogate2 ? this.soul.interrogate2.reply : this.soul.interrogate.reply))
+        ? (this.soul.lastInterrogateReply
+          || (cntI >= 3 && this.soul.interrogate3
+            ? this.soul.interrogate3.reply
+            : (cntI >= 2 && this.soul.interrogate2 ? this.soul.interrogate2.reply : this.soul.interrogate.reply)))
         : this.soul.surface.speech;
       if (displayTxt) {
         this._drawSpeechNote(ctx, L, displayTxt, isReply);
@@ -1004,7 +1005,7 @@ export class DeskRenderer {
     // v1.3.1/v2.0 Prevent fakePulse/possessedLiving monster peek when inspecting chest ECG!
     const hideMonsterFaceOnChest = (!!s.fakePulse || !!s.possessedLiving) && this.mirrorY >= L.faceZone.y + (L.compact ? 26 : 36);
     const showTruthFace = truthMode && !hideMonsterFaceOnChest && (
-      (s.kind === 'demon' && !s.possessedLiving) || !!s.wrongedSpirit
+      (s.kind === 'demon' && !s.possessedLiving && !s.wantedCulprit) || !!s.wrongedSpirit
     );
     const demonFullyRevealed = showTruthFace && (!isLurker || lurkerAlpha > 0.5);
 

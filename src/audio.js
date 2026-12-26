@@ -364,4 +364,21 @@ export class DeskAudio {
     this._tone({ type: 'sine', freq: 440, dur: 0.11, gain: 0.08, attack: 0.005, delay: 0.23 });
     this._tone({ type: 'sine', freq: 480, dur: 0.11, gain: 0.06, attack: 0.005, delay: 0.23 });
   }
+
+  interrogateHit() {
+    this.unlock();
+    this.duckBgm(0.65);
+    // Sharp wooden gavel clack + tense chord stab when evidence hits weak spot
+    this._tone({ type: 'triangle', freq: 360, freqEnd: 140, dur: 0.09, gain: 0.28, attack: 0.002 });
+    this._noise({ dur: 0.06, gain: 0.22, bp: 1250, q: 1.4 });
+    this._tone({ type: 'sine', freq: 523, dur: 0.22, gain: 0.10, attack: 0.01, delay: 0.05 });
+    this._tone({ type: 'triangle', freq: 622, dur: 0.24, gain: 0.08, attack: 0.01, delay: 0.06 });
+  }
+
+  edictFine() {
+    this.unlock();
+    this.duckBgm(0.55);
+    this._tone({ type: 'sawtooth', freq: 155, freqEnd: 110, dur: 0.18, gain: 0.11, attack: 0.006 });
+    this._noise({ dur: 0.08, gain: 0.12, bp: 480, q: 1.2, delay: 0.04 });
+  }
 }

@@ -9,7 +9,7 @@ import {
   createInitialState, startDay, getCurrentSoul, recordMirrorScan, advanceLurkerFocus, decideBribe,
   submitVerdict, buyUpgrade, enterEndlessMode, getMirrorRadius, getMirrorSpiritStats,
   getAccuracy, getEndingInfo, getBailProgress, interrogateSoul, timeoutRushSoul,
-  inspectLedger, callMortalPhone,
+  inspectLedger, callMortalPhone, inspectWantedPoster, getActiveEdicts,
   shouldTriggerInspector, getInspectorEvent, resolveInspectorEvent,
   shouldTriggerDay6Chain, getDay6ChainEvent, resolveDay6ChainEvent,
   loadMeta, saveMeta, syncMetaFromState, getMetaBonuses,
@@ -204,7 +204,7 @@ function pulseInkpad() {
 }
 
 function anyOverlayOpen() {
-  return ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger'].some((id) => $(id).classList.contains('open'));
+  return ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts'].some((id) => $(id).classList.contains('open'));
 }
 
 function updateSpiritHud() {
@@ -310,17 +310,24 @@ function updateHud() {
 
   $('edictTag').textContent = mode === 'daily'
     ? '오늘'
-    : (cfg.isEndless ? '야근' : (mode === 'act2' ? `2막` : `D-${cfg.daysLeft}`));
-  $('edictTxt').textContent = `${cfg.title} — ${cfg.shortRule}`;
+    : (cfg.isEndless ? '야근' : (mode === 'act2' ? '2막' : `D-${cfg.daysLeft}`));
+  const edExtras = [];
+  if (S.crackdownRegion) edExtras.push(`단속:${S.crackdownRegion}`);
+  if (S.wantedPoster) edExtras.push('수배전단');
+  const edSuffix = edExtras.length ? ` · ${edExtras.join(' · ')}` : ` — ${cfg.shortRule}`;
+  $('edictTxt').textContent = `${cfg.title}${edSuffix}`;
 
   const hideTutBribe = soul?.isTutorial && !soul.scan.face;
   const bribeEl = $('bribeBanner');
+  const stageEl = document.querySelector('.stage-wrap');
   if (soul && soul.bribe && soul.bribe.decided === null && !_stampBusy && S.phase === 'playing' && !hideTutBribe) {
     $('bribeTitle').textContent = `노잣돈 봉투 (+${soul.bribe.amount}냥 · 감사위험 +${Math.round(soul.bribe.risk * 100)}%)`;
     $('bribePitch').textContent = soul.bribe.pitch;
     bribeEl.classList.add('open');
+    if (stageEl) stageEl.classList.add('has-bribe');
   } else {
     bribeEl.classList.remove('open');
+    if (stageEl) stageEl.classList.remove('has-bribe');
   }
 
   const iBtn = $('btnInterrogate');
@@ -337,7 +344,7 @@ function updateHud() {
   if (lBtn) {
     lBtn.disabled = !canUseTool;
     lBtn.classList.toggle('checked', !!soul?.ledgerChecked);
-    lBtn.textContent = soul?.ledgerChecked ? '명부✓' : '명부';
+    lBtn.textContent = S.wantedPoster ? (soul?.wantedChecked ? '수배✓' : '명부·수배') : (soul?.ledgerChecked ? '명부✓' : '명부');
   }
   if (pBtn) {
     pBtn.disabled = !canUseTool;
@@ -356,13 +363,13 @@ function updateHud() {
 }
 
 function openOverlay(id) {
-  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger'].forEach((k) => {
+  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts'].forEach((k) => {
     $(k).classList.toggle('open', k === id);
   });
 }
 
 function closeOverlays() {
-  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger'].forEach((k) => {
+  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts'].forEach((k) => {
     $(k).classList.remove('open');
   });
 }
@@ -372,11 +379,104 @@ function hidePhoneSlip() {
   if (slip) slip.classList.remove('open');
 }
 
-function openLedgerModal() {
+function hideInterrogatePop() {
+  const pop = $('interrogatePop');
+  if (pop) pop.classList.remove('open');
+}
+
+function openEdictsModal() {
+  hideDayBriefing();
+  hideInterrogatePop();
+  audio.unlock();
+  audio.ledgerFlip();
+  const mode = S.mode || 'act1';
+  const edicts = getActiveEdicts(S.day, mode, S.crackdownRegion, S.wantedPoster);
+  const chipsEl = $('edictSummaryChips');
+  chipsEl.replaceChildren();
+  if (S.crackdownRegion) {
+    chipsEl.appendChild(makeEl('div', 'edict-chip', `특별 단속 지역: [${S.crackdownRegion}] — 이승전화 필수 (미확인 -30냥)`));
+  }
+  if (S.wantedPoster) {
+    chipsEl.appendChild(makeEl('div', 'edict-chip jade', `수배 전단 발령: ${S.wantedPoster.alias} (${S.wantedPoster.feature}) — 검거 +35냥`));
+  }
+  const listEl = $('edictList');
+  listEl.replaceChildren();
+  for (const e of edicts) {
+    const item = makeEl('div', `edict-item${e.isNew ? ' is-new' : ''}`);
+    const top = makeEl('div', 'edict-item-top');
+    top.appendChild(makeEl('span', '', `[${e.tag}] ${e.title}`));
+    if (e.isNew) top.appendChild(makeEl('span', 'edict-new-badge', '오늘 추가'));
+    item.appendChild(top);
+    item.appendChild(makeEl('div', '', e.desc));
+    listEl.appendChild(item);
+  }
+  openOverlay('ovEdicts');
+}
+
+function renderWantedPane() {
+  const pane = $('wantedPane');
+  if (!pane) return;
+  pane.replaceChildren();
+  const wp = S.wantedPoster;
+  if (!wp) {
+    pane.appendChild(makeEl('div', 'setting-desc', '오늘 발령된 A급 수배 전단이 없습니다. (1막 4일차+ · 2막 · 오늘의 창구에서 발령)'));
+    return;
+  }
+  const card = makeEl('div', 'wanted-card');
+  const hdr = makeEl('div', 'wanted-hdr');
+  hdr.appendChild(makeEl('span', 'wanted-stamp', '긴급 수배 전단'));
+  hdr.appendChild(makeEl('span', 'wanted-bounty', `검거 +${wp.bounty}냥`));
+  card.appendChild(hdr);
+
+  const body = makeEl('div', 'wanted-body');
+  const img = makeEl('img', 'wanted-portrait');
+  img.src = `./assets/char_${wp.archetype}_surface.webp`;
+  img.alt = `수배범 ${wp.alias}`;
+  body.appendChild(img);
+
+  const meta = makeEl('div', 'wanted-meta');
+  const rowName = makeEl('div', '');
+  rowName.appendChild(makeEl('b', '', '가명'));
+  rowName.appendChild(document.createTextNode(wp.alias));
+  meta.appendChild(rowName);
+
+  const rowFeat = makeEl('div', '');
+  rowFeat.appendChild(makeEl('b', '', '특징'));
+  rowFeat.appendChild(document.createTextNode(wp.feature));
+  meta.appendChild(rowFeat);
+
+  const rowCrime = makeEl('div', '');
+  rowCrime.appendChild(makeEl('b', '', '죄목'));
+  rowCrime.appendChild(document.createTextNode(wp.crime));
+  meta.appendChild(rowCrime);
+  body.appendChild(meta);
+  card.appendChild(body);
+
+  card.appendChild(makeEl('div', 'setting-desc', '명부·관인·심박이 모두 완벽해도 위 초상과 특징이 창구 앞 손님과 같으면 지옥행 도장을 찍으세요.'));
+  pane.appendChild(card);
+}
+
+function switchLedgerTab(tabName) {
+  const isWanted = tabName === 'wanted';
+  $('tabLedger').classList.toggle('active', !isWanted);
+  $('tabWanted').classList.toggle('active', isWanted);
+  $('tabWanted').classList.toggle('has-wanted', !!S.wantedPoster && !isWanted);
+  $('ledgerPane').style.display = isWanted ? 'none' : 'flex';
+  $('wantedPane').style.display = isWanted ? 'flex' : 'none';
+  if (isWanted) {
+    inspectWantedPoster(S);
+    renderWantedPane();
+    saveGame(S);
+    updateHud();
+  }
+}
+
+function openLedgerModal(initialTab = 'ledger') {
   if (_stampBusy || S.phase !== 'playing') return;
   const soul = getCurrentSoul(S);
   if (!soul) return;
   hideDayBriefing();
+  hideInterrogatePop();
   audio.unlock();
   audio.ledgerFlip();
   triggerHaptic([8]);
@@ -403,6 +503,8 @@ function openLedgerModal() {
       listEl.appendChild(card);
     }
   }
+  renderWantedPane();
+  switchLedgerTab(initialTab);
   saveGame(S);
   updateHud();
   openOverlay('ovLedger');
@@ -472,6 +574,7 @@ function openInspectorModal(kind = 'day5') {
 
 function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
   hidePhoneSlip();
+  hideInterrogatePop();
   if (!skipInspector && shouldTriggerInspector(S)) {
     openInspectorModal('day5');
     return;
@@ -516,9 +619,17 @@ function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
       showToast(`긴급 민원! ${soul.rushTimerSec}초 안에 심판 시 +20냥`, 'bad', { belowPlacard: true });
     }
     if (!META.seenGuides || typeof META.seenGuides !== 'object') {
-      META.seenGuides = { lurker: false, fakePulse: false, wrongedSpirit: false, possessedLiving: false };
+      META.seenGuides = { lurker: false, fakePulse: false, wrongedSpirit: false, possessedLiving: false, wantedCulprit: false };
     }
-    if (soul.wrongedSpirit && !META.seenGuides.wrongedSpirit) {
+    if (soul.wantedCulprit && !META.seenGuides.wantedCulprit) {
+      META.seenGuides.wantedCulprit = true;
+      saveMeta(META);
+      $('briefHdr').textContent = '첫 조우 안내 · A급 수배 전단';
+      $('briefTxt').textContent = '4일차부터 명부까지 완벽 위조한 탈옥 악귀가 섞입니다. [명부→수배 전단]의 초상과 특징을 대조해 잡으세요!';
+      $('dayBriefing').classList.add('show');
+      clearTimeout(_briefTimer);
+      _briefTimer = setTimeout(hideDayBriefing, 5600);
+    } else if (soul.wrongedSpirit && !META.seenGuides.wrongedSpirit) {
       META.seenGuides.wrongedSpirit = true;
       saveMeta(META);
       $('briefHdr').textContent = '첫 조우 안내 · 억울한 원귀';
@@ -741,15 +852,30 @@ function renderCodex() {
   openOverlay('ovCodex');
 }
 
-function handleInterrogate() {
+function toggleInterrogatePop() {
+  if (_stampBusy || S.phase !== 'playing') return;
+  const soul = getCurrentSoul(S);
+  if (!soul) return;
+  const maxI = soul.maxInterrogations || 1;
+  if ((soul.interrogateCount || 0) >= maxI) return;
+  hideDayBriefing();
+  hidePhoneSlip();
+  $('interrogatePop').classList.toggle('open');
+}
+
+function handleInterrogate(evidenceType = null) {
   if (_stampBusy || S.phase !== 'playing') return;
   hideDayBriefing();
+  hideInterrogatePop();
   audio.unlock();
-  const r = interrogateSoul(S);
+  const r = interrogateSoul(S, evidenceType);
   if (!r.ok) return;
   if (r.lurkerExposed) {
     audio.lurkerReveal();
     triggerHaptic([20, 20, 40]);
+  } else if (evidenceType && r.targetedHit) {
+    audio.interrogateHit();
+    triggerHaptic([16, 18, 16]);
   } else {
     audio.interrogateTap();
     triggerHaptic([10]);
@@ -757,7 +883,8 @@ function handleInterrogate() {
   renderer.triggerInterrogateReaction(r.isGuilty);
   const soul = getCurrentSoul(S);
   if (!soul?.isTutorial) {
-    showToast(`심문(${r.stage}/${r.maxStage}): "${r.question}"`, '', { belowPlacard: true });
+    const tag = evidenceType ? (r.targetedHit ? '[정타!] ' : '[헛짚음] ') : '';
+    showToast(`${tag}심문(${r.stage}/${r.maxStage}): "${r.question}"`, r.targetedHit && evidenceType ? 'good' : '', { belowPlacard: true, durationMs: 2800 });
   }
   saveGame(S);
   updateHud();
@@ -806,6 +933,7 @@ function handleVerdict(verdictId, { force = false } = {}) {
 
   hideDayBriefing();
   hidePhoneSlip();
+  hideInterrogatePop();
   pulseInkpad();
   audio.unlock();
   const res = submitVerdict(S, verdictId, { rushRemainingSec: _rushRemaining });
@@ -827,6 +955,10 @@ function handleVerdict(verdictId, { force = false } = {}) {
     else if (res.soul.kind === 'living') audio.wrongFlatline();
     else audio.judgeWrong();
     showToast(res.note, 'bad', { durationMs: 3600 });
+  } else if (res.edictFine > 0) {
+    renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated });
+    audio.edictFine();
+    showToast(res.note, 'bad', { durationMs: 3400 });
   } else {
     renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated });
     audio.judgeOk();
@@ -856,13 +988,20 @@ function handleVerdict(verdictId, { force = false } = {}) {
 $('btnHell').onclick = () => handleVerdict('hell');
 $('btnReinc').onclick = () => handleVerdict('reincarnate');
 $('btnLiving').onclick = () => handleVerdict('return_living');
-$('btnInterrogate').onclick = handleInterrogate;
-$('btnLedger').onclick = openLedgerModal;
+$('btnInterrogate').onclick = toggleInterrogatePop;
+$('btnCloseIpop').onclick = hideInterrogatePop;
+$('btnIqFace').onclick = () => handleInterrogate('face');
+$('btnIqLedger').onclick = () => handleInterrogate('ledger');
+$('btnIqPhone').onclick = () => handleInterrogate('phone');
+$('btnLedger').onclick = () => openLedgerModal('ledger');
+$('tabLedger').onclick = () => switchLedgerTab('ledger');
+$('tabWanted').onclick = () => switchLedgerTab('wanted');
 $('btnCloseLedger').onclick = () => $('ovLedger').classList.remove('open');
 $('btnPhone').onclick = handlePhoneCall;
 $('btnClosePhone').onclick = hidePhoneSlip;
 
-$('edictBar').onclick = () => showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 4500);
+$('edictBar').onclick = openEdictsModal;
+$('btnCloseEdicts').onclick = () => $('ovEdicts').classList.remove('open');
 $('dayBriefing').onclick = hideDayBriefing;
 
 $('btnBribeAccept').onclick = () => {
@@ -1192,7 +1331,10 @@ window.addEventListener('keydown', (ev) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
   if (ev.key === 'Escape') {
-    if ($('ovLedger').classList.contains('open')) {
+    if ($('ovEdicts').classList.contains('open')) {
+      $('ovEdicts').classList.remove('open');
+      ev.preventDefault();
+    } else if ($('ovLedger').classList.contains('open')) {
       $('ovLedger').classList.remove('open');
       ev.preventDefault();
     } else if ($('ovSettings').classList.contains('open')) {
@@ -1200,6 +1342,9 @@ window.addEventListener('keydown', (ev) => {
       ev.preventDefault();
     } else if ($('ovCodex').classList.contains('open')) {
       $('ovCodex').classList.remove('open');
+      ev.preventDefault();
+    } else if ($('interrogatePop').classList.contains('open')) {
+      hideInterrogatePop();
       ev.preventDefault();
     } else if ($('phoneSlip').classList.contains('open')) {
       hidePhoneSlip();
@@ -1224,13 +1369,13 @@ window.addEventListener('keydown', (ev) => {
     handleVerdict('return_living');
   } else if (k === 'w') {
     ev.preventDefault();
-    openLedgerModal();
+    openLedgerModal('ledger');
   } else if (k === 'e') {
     ev.preventDefault();
     handlePhoneCall();
   } else if (k === 'q') {
     ev.preventDefault();
-    handleInterrogate();
+    toggleInterrogatePop();
   } else if (k === 'r') {
     ev.preventDefault();
     renderer.resetMirror();
@@ -1305,8 +1450,12 @@ window.__desk49 = {
     exhausted: renderer.spiritExhausted,
   }),
   getRushRemaining: () => _rushRemaining,
-  interrogate: handleInterrogate,
-  openLedger: openLedgerModal,
+  interrogate: toggleInterrogatePop,
+  interrogateWith: (evType) => handleInterrogate(evType),
+  openEdicts: openEdictsModal,
+  openWanted: () => openLedgerModal('wanted'),
+  getActiveEdicts: () => getActiveEdicts(S.day, S.mode || 'act1', S.crackdownRegion, S.wantedPoster),
+  openLedger: () => openLedgerModal('ledger'),
   closeLedger: () => $('ovLedger').classList.remove('open'),
   callPhone: handlePhoneCall,
   getLedger: () => S.dayLedger,

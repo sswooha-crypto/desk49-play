@@ -3,9 +3,9 @@
  * Zero DOM dependencies so Node tests can run thousands of cases cleanly.
  */
 
-import { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getDayConfig, getTodayDateKey, UPGRADES, VERDICTS, generateDayQueue, buildDayLedger } from './data.js';
+import { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getDayConfig, getTodayDateKey, UPGRADES, VERDICTS, generateDayQueue, buildDayLedger, pickCrackdownRegion, buildWantedPoster, getActiveEdicts } from './data.js';
 
-export { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getTodayDateKey };
+export { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getTodayDateKey, getActiveEdicts };
 export const SAVE_KEY = 'desk49_save_v1';
 export const META_KEY = 'desk49_meta_v1';
 export const MAX_TRUST = 5;
@@ -19,7 +19,7 @@ export function createInitialMeta() {
     act2Unlocked: false,
     act2Cleared: false,
     dailyRecords: {},
-    seenGuides: { lurker: false, fakePulse: false, wrongedSpirit: false, possessedLiving: false },
+    seenGuides: { lurker: false, fakePulse: false, wrongedSpirit: false, possessedLiving: false, wantedCulprit: false },
   };
 }
 
@@ -75,7 +75,7 @@ export function syncMetaFromState(meta, state) {
     m.dailyRecords = {};
   }
   if (!m.seenGuides || typeof m.seenGuides !== 'object' || Array.isArray(m.seenGuides)) {
-    m.seenGuides = { lurker: false, fakePulse: false, wrongedSpirit: false, possessedLiving: false };
+    m.seenGuides = { lurker: false, fakePulse: false, wrongedSpirit: false, possessedLiving: false, wantedCulprit: false };
   }
   for (const id of (state?.discoveredIds || [])) {
     if (!m.discoveredIds.includes(id)) m.discoveredIds.push(id);
@@ -148,6 +148,7 @@ export function loadMeta() {
         fakePulse: !!parsed?.seenGuides?.fakePulse,
         wrongedSpirit: !!parsed?.seenGuides?.wrongedSpirit,
         possessedLiving: !!parsed?.seenGuides?.possessedLiving,
+        wantedCulprit: !!parsed?.seenGuides?.wantedCulprit,
       },
     };
   } catch {
@@ -194,6 +195,10 @@ export function createInitialState(seed = Date.now() & 0xfffffff, meta = null, o
     doubleCrosses: 0,
     inspectorDone: false,
     dayLedger: [],
+    crackdownRegion: null,
+    wantedPoster: null,
+    wantedChecked: false,
+    edictPenalties: 0,
     storyFlags: {
       bribeRefusedByPowerful: false,
       bribeRefusedName: '',
@@ -289,6 +294,7 @@ export function getBailProgress(state) {
 
 export function isSoulScanVerified(soul) {
   if (!soul || !soul.scan) return false;
+  if (soul.wantedCulprit) return !!(soul.wantedChecked || soul.phoneCalled || soul.targetedInterrogateHit);
   if (soul.wrongedSpirit) return !!(soul.scan.face && (soul.ledgerChecked || soul.phoneCalled));
   if (soul.possessedLiving) return !!(soul.scan.chest && (soul.ledgerChecked || soul.phoneCalled));
   if (soul.lurkerDemon) return !!soul.scan.lurkerRevealed;
@@ -338,7 +344,49 @@ export function callMortalPhone(state) {
   };
 }
 
-export function interrogateSoul(state) {
+export function inspectWantedPoster(state) {
+  const soul = getCurrentSoul(state);
+  if (soul) {
+    soul.wantedChecked = true;
+    soul.scan.everScanned = true;
+  }
+  state.wantedChecked = true;
+  return { ok: true, poster: state?.wantedPoster || null };
+}
+
+export function getSoulWeakEvidence(soul) {
+  if (!soul) return [];
+  if (soul.isBoss) return ['face', 'ledger', 'phone'];
+  if (soul.wantedCulprit) return ['face', 'phone'];
+  if (soul.possessedLiving) return ['ledger', 'phone'];
+  if (soul.wrongedSpirit) return ['ledger', 'phone'];
+  if (soul.kind === 'living') return ['phone'];
+  if (soul.kind === 'forged') return soul.visualAnomaly ? ['ledger', 'face'] : ['ledger'];
+  if (soul.kind === 'demon') {
+    const out = ['face'];
+    if (soul.fakePulse) out.push('phone');
+    if (soul.doubleForged || soul.ledgerMatch === 'mismatch') out.push('ledger');
+    return out;
+  }
+  return [];
+}
+
+const DEFLECT_BY_EVIDENCE = {
+  face: {
+    question: '얼굴이나 인상착의에 이상한 구석이 있소?',
+    reply: '얼굴에 트집 잡을 게 뭐가 있소? 멀쩡한 사람 붙잡지 마시오.',
+  },
+  ledger: {
+    question: '당일 명부랑 관인코드가 안 맞는 것 같은데?',
+    reply: '명부랑 코드에 흠 잡을 데 없소. 엉뚱한 소리 마시오.',
+  },
+  phone: {
+    question: '이승에 전화해 보면 거짓이 다 드러날 텐데?',
+    reply: '전화 걸어 봤자 달라질 게 없소. 헛짚었구려.',
+  },
+};
+
+export function interrogateSoul(state, evidenceType = null) {
   const soul = getCurrentSoul(state);
   if (!soul) return { ok: false, reason: 'no_soul' };
   const count = soul.interrogateCount || 0;
@@ -353,8 +401,12 @@ export function interrogateSoul(state) {
     ? soul.interrogate3
     : ((nextStage === 2 && soul.interrogate2) ? soul.interrogate2 : soul.interrogate);
 
+  const weak = getSoulWeakEvidence(soul);
+  const targeted = evidenceType === 'face' || evidenceType === 'ledger' || evidenceType === 'phone';
+  const targetedHit = targeted ? weak.includes(evidenceType) : (soul.kind === 'demon' || soul.kind === 'forged' || !!soul.wrongedSpirit);
+
   let lurkerExposed = false;
-  if (soul.lurkerDemon && !soul.scan.lurkerRevealed) {
+  if (targetedHit && soul.lurkerDemon && !soul.scan.lurkerRevealed) {
     soul.scan.lurkerRevealed = true;
     soul.scan.anomalyFound = true;
     soul.scan.face = true;
@@ -363,16 +415,30 @@ export function interrogateSoul(state) {
     lurkerExposed = true;
   }
 
+  let question = pack?.question || '통행증 내용에 거짓은 없소?';
+  let reply = pack?.reply || '글쎄요, 이상 없을 텐데요.';
+  if (targeted && targetedHit) {
+    soul.targetedInterrogateHit = true;
+    soul.scan.everScanned = true;
+  } else if (targeted && !targetedHit) {
+    const def = DEFLECT_BY_EVIDENCE[evidenceType] || DEFLECT_BY_EVIDENCE.face;
+    question = def.question;
+    reply = def.reply;
+  }
+  soul.lastInterrogateReply = reply;
+
   return {
     ok: true,
     stage: nextStage,
     maxStage: max,
-    question: pack?.question || '통행증 내용에 거짓은 없소?',
-    reply: pack?.reply || '글쎄요, 이상 없을 텐데요.',
+    evidenceType: targeted ? evidenceType : null,
+    targetedHit,
+    question,
+    reply,
     isGuilty: soul.kind === 'demon' || soul.kind === 'forged',
     visualAnomaly: soul.visualAnomaly || null,
     lurkerExposed,
-    fakePulseExposed: !!soul.fakePulse,
+    fakePulseExposed: !!(targetedHit && soul.fakePulse),
   };
 }
 
@@ -640,7 +706,10 @@ export function startDay(state, dayNum = state.day) {
   state.ending = null;
   const seedOrKey = state.mode === 'daily' ? Number(state.dateKey || getTodayDateKey()) : state.seed;
   const q = generateDayQueue(state.day, seedOrKey, state.usedSpecialIds, state.mode || 'act1', state.storyFlags || null);
+  state.crackdownRegion = pickCrackdownRegion(q, state.day, seedOrKey, state.mode || 'act1');
   state.dayLedger = buildDayLedger(q, state.day, seedOrKey, state.mode || 'act1');
+  state.wantedPoster = buildWantedPoster(q);
+  state.wantedChecked = false;
   state.queue = q;
   state.queueIdx = 0;
   if (state.mode === 'daily') state.dailyLog = [];
@@ -649,6 +718,7 @@ export function startDay(state, dayNum = state.day) {
       state.usedSpecialIds.push(s.id);
     }
   }
+  // Reset per-day penalty tracker
   state.dayStats = {
     judged: 0,
     correct: 0,
@@ -662,6 +732,7 @@ export function startDay(state, dayNum = state.day) {
     cleanDayBonus: 0,
     cleanTrustRecovered: 0,
     cleanMsg: '',
+    edictPenaltiesToday: 0,
   };
   return getCurrentSoul(state);
 }
@@ -758,6 +829,9 @@ export function decideBribe(state, decision) {
 
 export function buildMistakeClue(soul, verdictId) {
   if (!soul) return '증거 재확인이 필요합니다.';
+  if (soul.wantedCulprit && verdictId !== 'hell') {
+    return 'A급 수배 탈옥 악귀는 명부까지 위조하므로 [수배 전단] 초상·전화 대조 필수 → 지옥행';
+  }
   if (soul.wrongedSpirit && verdictId !== 'reincarnate') {
     return '억울한 원귀는 얼굴이 변이돼도 명부 일치·이승 무죄 확인 대상 → 환생';
   }
@@ -812,7 +886,11 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
   let lurkerBonus = 0;
   let fakePulseBonus = 0;
   let crossCheckBonus = 0;
+  let wantedBonus = 0;
+  let interrogateBonus = 0;
   let chainBonus = 0;
+  let edictFine = 0;
+  const edictFineReasons = [];
   let isBossDefeated = false;
   let trustDelta = 0;
   let integrityBonus = 0;
@@ -900,6 +978,14 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       crossCheckBonus = 25;
       state.dayStats.integrityEarned += crossCheckBonus;
     }
+    if (soul.wantedCulprit && verdictId === 'hell' && (soul.wantedChecked || soul.phoneCalled || soul.targetedInterrogateHit)) {
+      wantedBonus = 35;
+      state.dayStats.integrityEarned += wantedBonus;
+    }
+    if (soul.targetedInterrogateHit) {
+      interrogateBonus = 15;
+      state.dayStats.integrityEarned += interrogateBonus;
+    }
     if (soul.doubleForged && soul.scan.face && soul.scan.seal) {
       doubleBonus = soul.id === 'sp_blood_tyrant_true' ? 100 : (soul.isBoss ? 60 : 35);
       state.dayStats.integrityEarned += doubleBonus;
@@ -918,7 +1004,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       }
     }
 
-    const extraEarned = integrityBonus + rushBonus + doubleBonus + lurkerBonus + fakePulseBonus + crossCheckBonus + chainBonus;
+    const extraEarned = integrityBonus + rushBonus + doubleBonus + lurkerBonus + fakePulseBonus + crossCheckBonus + wantedBonus + interrogateBonus + chainBonus;
     state.nyang += payDelta + extraEarned;
     state.dayStats.payEarned += payDelta;
 
@@ -929,6 +1015,8 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     if (lurkerBonus > 0) extras.push(`잠복적발 +${lurkerBonus}`);
     if (fakePulseBonus > 0) extras.push(`가짜심박 +${fakePulseBonus}`);
     if (crossCheckBonus > 0) extras.push(`교차감식 +${crossCheckBonus}`);
+    if (wantedBonus > 0) extras.push(`수배검거 +${wantedBonus}`);
+    if (interrogateBonus > 0) extras.push(`정타추궁 +${interrogateBonus}`);
     if (doubleBonus > 0) extras.push(soul.isBoss ? `마왕 이중적발 +${doubleBonus}` : `이중적발 +${doubleBonus}`);
     if (chainBonus > 0) extras.push(soul.chainId === 'chain2_family' ? `유가족 사례 +${chainBonus}` : `보복 저지 +${chainBonus}`);
     const extraTag = extras.length ? ` (${extras.join(' · ')})` : '';
@@ -958,6 +1046,36 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     });
     if (state.mistakes.length > 16) state.mistakes.length = 16;
     note = `오판! ${mistakeClue}`;
+  }
+
+  // v2.1 Cumulative Edict Fines (enforced even on correct verdicts!)
+  if (!soul.isTutorial) {
+    if (state.crackdownRegion && soul.surface.region === state.crackdownRegion && !soul.phoneCalled) {
+      edictFine += 30;
+      edictFineReasons.push('단속 지역 전화 미확인 -30냥');
+    }
+    if (state.mode !== 'daily' && state.day >= 6 && soul.truth.ecgMode === 'living' && (!soul.ledgerChecked || !soul.phoneCalled)) {
+      edictFine += 25;
+      edictFineReasons.push('심박 이중확인 누락 -25냥');
+    }
+    if (edictFine > 0) {
+      const applied = Math.min(state.nyang, edictFine);
+      state.nyang -= applied;
+      state.dayStats.integrityEarned -= applied;
+      state.dayStats.edictPenaltiesToday = (state.dayStats.edictPenaltiesToday || 0) + 1;
+      state.edictPenalties = (state.edictPenalties || 0) + 1;
+      note = `${note} · [칙령 벌금: ${edictFineReasons.join(', ')}]`;
+    }
+  }
+
+  // Passing an A-grade wanted fugitive triggers double trust breach (escaped fugitive!)
+  if (outcome === 'wrong' && soul.wantedCulprit && verdictId !== 'hell') {
+    const extraTrust = Math.min(state.trust, 1);
+    if (extraTrust > 0) {
+      state.trust -= extraTrust;
+      trustDelta -= extraTrust;
+      note = `${note} · [수배범 도주: 신뢰도 추가 -1]`;
+    }
   }
 
   if (soul.isSpecial && !state.discoveredIds.includes(soul.id)) {
@@ -1029,6 +1147,10 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     lurkerBonus,
     fakePulseBonus,
     crossCheckBonus,
+    wantedBonus,
+    interrogateBonus,
+    edictFine,
+    edictFineReasons,
     chainBonus,
     isBossDefeated,
     trustDelta,
@@ -1102,7 +1224,8 @@ export function finishDay(state, rollOverride = null) {
   let cleanDayBonus = 0;
   let cleanTrustRecovered = 0;
   let cleanMsg = '';
-  if (state.dayStats.wrong === 0 && !auditCaught && state.dayStats.judged > 0 && state.trust > 0) {
+  const hasDayPenalty = (state.dayStats.edictPenaltiesToday || 0) > 0;
+  if (state.dayStats.wrong === 0 && !auditCaught && !hasDayPenalty && state.dayStats.judged > 0 && state.trust > 0) {
     cleanDayBonus = 20;
     state.nyang += cleanDayBonus;
     state.dayStats.integrityEarned += cleanDayBonus;
@@ -1358,6 +1481,10 @@ export function loadGame() {
     if (typeof parsed.totalPhoneCalls !== 'number') parsed.totalPhoneCalls = 0;
     if (typeof parsed.totalLedgerChecks !== 'number') parsed.totalLedgerChecks = 0;
     if (!Array.isArray(parsed.dayLedger)) parsed.dayLedger = [];
+    if (parsed.crackdownRegion === undefined) parsed.crackdownRegion = null;
+    if (parsed.wantedPoster === undefined) parsed.wantedPoster = null;
+    if (typeof parsed.wantedChecked !== 'boolean') parsed.wantedChecked = false;
+    if (typeof parsed.edictPenalties !== 'number') parsed.edictPenalties = 0;
     if (typeof parsed.inspectorDone !== 'boolean') parsed.inspectorDone = false;
     if (!parsed.storyFlags || typeof parsed.storyFlags !== 'object') {
       parsed.storyFlags = {

@@ -24,6 +24,107 @@ export function makeMismatchedSealCode(code) {
   return shifted === n ? String(n === 9999 ? 1000 : n + 1) : String(shifted);
 }
 
+// v2.1 Archetype visual feature descriptions for Wanted Poster matching
+export const ARCHETYPE_FEATURES = {
+  scholar: '갓과 도포 차림의 백발 선비',
+  merchant: '갈색 두루마기·짧은 콧수염의 장사꾼',
+  grandma: '쪽진 흰머리·회색 저고리 어르신',
+  youth: '단정한 짧은 머리·남색 겉옷 청년',
+  noble: '비단 한복·곱게 빗은 젊은 규수',
+  officer: '관모와 짙은 관복·턱수염의 관원',
+  monk: '삭발한 머리·회색 장삼 차림 승려',
+  chef: '앞치마와 둥근 수건의 주방장',
+  shaman: '화려한 무복·방울 장식 차림 무녀',
+  fisher: '그을린 얼굴·거친 작업복 어부',
+  student: '단발머리·니트 조끼 차림 여학생',
+  gisaeng: '비녀를 꽂은 쪽머리 악사',
+};
+
+const WANTED_CRIMES = [
+  '삼도천 명부 해킹·탈옥',
+  '염라 관인 원판 절도 도주',
+  '생사부 40명 일괄 위변조',
+  '지옥 제7관문 탈옥 수배범',
+];
+
+const WANTED_SPEECH = [
+  '서류도 멀쩡하고 명부에도 제 이름 있죠? 빨리 찍어 주십시오.',
+  '관인도 깨진 데 없고 맥박도 없습니다. 정상 환생 맞지 않습니까?',
+  '요즘 전단지가 엉터리라던데… 설마 저를 의심하진 않으시겠죠?',
+];
+
+const WANTED_INTERROGATE = [
+  {
+    question: '수배 전단의 인상착의와 얼굴이 똑같은데, 어떻게 해명하겠소?',
+    reply: '칫… 명부까지 완벽히 위조했는데 전단지를 볼 줄이야! 들켰군!',
+  },
+  {
+    question: '명부는 완벽하지만 치안국에서 당신 인상착의를 쫓고 있소!',
+    reply: '크윽, 관인 원판만 있으면 감쪽같을 줄 알았는데… 꼬리가 밟혔네!',
+  },
+];
+
+// v2.1 Cumulative Yama Edicts (unlocked day by day; Act 2 & Daily start with Days 1-4 active)
+export const CUMULATIVE_EDICTS = [
+  {
+    day: 1,
+    tag: '1일차',
+    title: '기본 교차 심판',
+    desc: '업경대(얼굴·심박·관인) + [명부] + [이승전화]를 함께 대조. 억울한 원귀→환생 / 육신 빙의 악귀→지옥행.',
+  },
+  {
+    day: 2,
+    tag: '2일차',
+    title: '관인코드·거주지 대조',
+    desc: '통행증의 #관인코드 4자리와 [거주지]가 당일 명부와 한 글자도 틀리지 않고 일치해야 합니다.',
+  },
+  {
+    day: 3,
+    tag: '3일차',
+    title: '특별 단속 지역',
+    desc: '오늘 지정된 [특별 단속 지역] 출신 방문자는 반드시 [이승전화]를 걸어야 합니다. 미확인 시 행정 벌금 -30냥.',
+  },
+  {
+    day: 4,
+    tag: '4일차',
+    title: '수배 전단 발령',
+    desc: '명부·관인까지 완벽 위조한 A급 탈옥 악귀 1명이 잠입합니다. [명부→수배 전단] 초상·특징과 대조해 검거 시 +35냥.',
+  },
+  {
+    day: 5,
+    tag: '5일차',
+    title: '노잣돈 감사 강화',
+    desc: '봉투 감사 적발률이 오르며 본청 염라 감사관이 불시 점검합니다. 청렴 거절 수당 ×2.',
+  },
+  {
+    day: 6,
+    tag: '6일차',
+    title: '심박 이중 확인령',
+    desc: '가슴 심전도가 64~86 BPM으로 뛰는 손님은 전원 [명부] + [이승전화] 둘 다 확인 필수. 누락 시 행정 벌금 -25냥.',
+  },
+  {
+    day: 7,
+    tag: '7일차',
+    title: '최종 흑천마 교차 심문',
+    desc: '마지막 손님 흑천마는 다단 증거 지목 추궁과 업경대·관인 이중 감식이 필요합니다.',
+  },
+];
+
+export function getActiveEdicts(day = 1, mode = 'act1', crackdownRegion = null, wantedPoster = null) {
+  const effectiveDay = mode === 'daily'
+    ? 4
+    : (mode === 'act2' ? Math.max(4, Math.min(7, Number(day) || 1)) : Math.min(7, Math.max(1, Number(day) || 1)));
+  return CUMULATIVE_EDICTS.filter((e) => e.day <= effectiveDay).map((e) => {
+    let desc = e.desc;
+    if (e.day === 3 && crackdownRegion) {
+      desc = `오늘 단속 지역: [${crackdownRegion}]. 해당 지역 방문자는 [이승전화] 필수 확인 (미확인 통과 시 -30냥).`;
+    } else if (e.day === 4 && wantedPoster) {
+      desc = `오늘 수배범: ${wantedPoster.alias} (${wantedPoster.feature}). [명부→수배 전단] 초상 대조 필수 (+35냥).`;
+    }
+    return { ...e, desc, isNew: e.day === effectiveDay || (mode === 'act2' && day === 1 && e.day <= 4) };
+  });
+}
+
 export function getTodayDateKey(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -1100,12 +1201,18 @@ const DEMON_PHONE_LINES = [
   (n, r, crime) => ({ callee: `${r} 피해자 가족`, line: `${n} 씨 때문에 동네가 발칵 뒤집혔어요! (${crime || '사기·협박'})` }),
 ];
 
-function buildPhoneTestimony(raw, region, isWronged, isPossessed, seqId) {
+function buildPhoneTestimony(raw, region, isWronged, isPossessed, seqId, isWanted = false) {
   if (raw.phone && raw.phone.callee && raw.phone.line) {
     return { callee: raw.phone.callee, line: raw.phone.line };
   }
   const idx = hashString(`${seqId}_ph_${raw.id || ''}`);
   const name = raw.name || '망자';
+  if (isWanted) {
+    return {
+      callee: '삼도천 치안국',
+      line: `방금 ${region} 쪽에서 수배 전단 인상착의와 똑같은 탈옥수(${raw.hiddenCrime || 'A급 위조범'})가 목격됐습니다!`,
+    };
+  }
   if (isWronged) return WRONGED_PHONE_LINES[idx % WRONGED_PHONE_LINES.length](name, region);
   if (isPossessed) return POSSESSED_PHONE_LINES[idx % POSSESSED_PHONE_LINES.length](name, region);
   if (raw.kind === 'living') return LIVING_PHONE_LINES[idx % LIVING_PHONE_LINES.length](name, region);
@@ -1115,10 +1222,11 @@ function buildPhoneTestimony(raw, region, isWronged, isPossessed, seqId) {
 }
 
 function normalizeSoul(raw, seqId, day) {
-  const isPossessed = !!(raw.possessedLiving && raw.kind === 'demon');
+  const isWanted = !!(raw.wantedCulprit && raw.kind === 'demon');
+  const isPossessed = !isWanted && !!(raw.possessedLiving && raw.kind === 'demon');
   const isWronged = !!(raw.wrongedSpirit && raw.kind === 'normal');
-  const isFakePulse = !isPossessed && !!(raw.fakePulse && raw.kind === 'demon');
-  const isLurker = !isPossessed && !!(raw.lurkerDemon && raw.kind === 'demon' && !isFakePulse);
+  const isFakePulse = !isWanted && !isPossessed && !!(raw.fakePulse && raw.kind === 'demon');
+  const isLurker = !isWanted && !isPossessed && !!(raw.lurkerDemon && raw.kind === 'demon' && !isFakePulse);
   const isResidualEcho = !isWronged && !!(raw.residualEcho && raw.kind === 'normal');
   const expectedVerdict = getExpectedVerdict(raw.kind);
   const redOutfit = raw.robeCol === '#74221d' || raw.robeCol === '#7b222a' || raw.robeCol === '#591e1a' || raw.robeCol === '#6d3121';
@@ -1127,11 +1235,13 @@ function normalizeSoul(raw, seqId, day) {
   const expression = SURFACE_EXPRESSIONS[exprIdx];
   const inter = raw.interrogate || fallbackInterrogate(raw.kind, raw.visualAnomaly, seqId);
   const maxInterrogations = raw.interrogate3 ? 3 : (raw.interrogate2 ? 2 : 1);
-  const ecgMode = isPossessed
-    ? 'living'
-    : (isFakePulse
-      ? 'fake'
-      : (raw.kind === 'living' ? 'living' : (isResidualEcho ? 'residual' : 'flat')));
+  const ecgMode = isWanted
+    ? 'flat'
+    : (isPossessed
+      ? 'living'
+      : (isFakePulse
+        ? 'fake'
+        : (raw.kind === 'living' ? 'living' : (isResidualEcho ? 'residual' : 'flat'))));
   const bpm = ecgMode === 'flat'
     ? 0
     : (ecgMode === 'residual'
@@ -1141,9 +1251,9 @@ function normalizeSoul(raw, seqId, day) {
         : (ecgMode === 'living' ? 64 + (hashString(seqId) % 23) : 142 + (hashString(seqId) % 27))));
   const region = raw.region || REGIONS[hCode % REGIONS.length];
   const sealCode = raw.sealCode || makeSealCode(`${raw.id}_${seqId}_${day}_sc`);
-  const phone = buildPhoneTestimony(raw, region, isWronged, isPossessed, seqId);
-  const sealForged = isPossessed ? false : !!raw.sealForged;
-  const visualAnomaly = isPossessed ? null : (raw.visualAnomaly ? { ...raw.visualAnomaly } : null);
+  const phone = buildPhoneTestimony(raw, region, isWronged, isPossessed, seqId, isWanted);
+  const sealForged = (isPossessed || isWanted) ? false : !!raw.sealForged;
+  const visualAnomaly = (isPossessed || isWanted) ? null : (raw.visualAnomaly ? { ...raw.visualAnomaly } : null);
   return {
     uid: seqId,
     id: raw.id,
@@ -1156,7 +1266,8 @@ function normalizeSoul(raw, seqId, day) {
     residualEcho: isResidualEcho,
     wrongedSpirit: isWronged,
     possessedLiving: isPossessed,
-    doubleForged: !isPossessed && !!(raw.doubleForged || (raw.kind === 'demon' && sealForged)),
+    wantedCulprit: isWanted,
+    doubleForged: !isPossessed && !isWanted && !!(raw.doubleForged || (raw.kind === 'demon' && sealForged)),
     rushTimerSec: Number(raw.rushTimerSec || 0),
     drainMult: Number(raw.drainMult || (raw.isBoss ? 1.55 : 1.0)),
     day,
@@ -1164,12 +1275,15 @@ function normalizeSoul(raw, seqId, day) {
     interrogated: false,
     interrogateCount: 0,
     maxInterrogations,
+    targetedInterrogateHit: false,
+    lastInterrogateReply: '',
     interrogate: { question: inter.question, reply: inter.reply },
     interrogate2: raw.interrogate2 ? { question: raw.interrogate2.question, reply: raw.interrogate2.reply } : null,
     interrogate3: raw.interrogate3 ? { question: raw.interrogate3.question, reply: raw.interrogate3.reply } : null,
     phone,
     phoneCalled: false,
     ledgerChecked: false,
+    wantedChecked: false,
     ledgerMatch: null,
     visualAnomaly,
     surface: {
@@ -1454,7 +1568,10 @@ function avoidAdjacentArchetypes(queue, rng, fixedIndices = new Set()) {
         s.surface.cause = '오래된 지병으로 영면';
       }
     }
-    if (s.wrongedSpirit) {
+    if (s.wantedCulprit) {
+      s.truth.mistakeNote = `명부까지 완벽 위조한 A급 수배범 ${s.surface.name}을(를) 전단 대조 없이 통과시켰습니다.`;
+      s.phone = buildPhoneTestimony({ name: s.surface.name, kind: 'demon', hiddenCrime: s.truth.hiddenCrime }, s.surface.region, false, false, s.uid, true);
+    } else if (s.wrongedSpirit) {
       s.truth.mistakeNote = `억울한 피해자 ${s.surface.name}(${s.surface.age})의 얼굴만 보고 잘못 판정했습니다.`;
       s.phone = buildPhoneTestimony({ name: s.surface.name, kind: 'normal' }, s.surface.region, true, false, s.uid);
     } else if (s.possessedLiving) {
@@ -1557,6 +1674,65 @@ function applyPossessedLivingTrait(soul, rng) {
   soul.truth.mistakeNote = `정상 심박(${soul.truth.bpm} BPM)에 속아 빙의 악귀 ${soul.surface.name}을(를) 이승으로 보냈습니다.`;
 }
 
+function applyWantedCulpritTrait(soul, rng) {
+  if (!soul || soul.kind !== 'demon' || soul.isBoss) return;
+  soul.wantedCulprit = true;
+  soul.lurkerDemon = false;
+  soul.fakePulse = false;
+  soul.possessedLiving = false;
+  soul.doubleForged = false;
+  soul.visualAnomaly = null;
+  soul.surface.visualAnomaly = null;
+  soul.truth.visualAnomaly = null;
+  soul.truth.sealForged = false;
+  soul.truth.expectedVerdict = 'hell';
+  soul.truth.heartBeat = false;
+  soul.truth.ecgMode = 'flat';
+  soul.truth.bpm = 0;
+  const pickW = (arr) => arr[Math.floor((rng ? rng() : 0.4) * arr.length)];
+  soul.truth.hiddenCrime = pickW(WANTED_CRIMES);
+  soul.surface.speech = pickW(WANTED_SPEECH);
+  const iq = pickW(WANTED_INTERROGATE);
+  soul.interrogate = { question: iq.question, reply: iq.reply };
+  soul.phone = buildPhoneTestimony({ name: soul.surface.name, kind: 'demon', hiddenCrime: soul.truth.hiddenCrime }, soul.surface.region, false, false, soul.uid, true);
+  soul.truth.revealTag = 'A급 수배 탈옥 악귀! (전단 초상 일치)';
+  soul.truth.mistakeNote = `명부까지 완벽 위조한 A급 수배범 ${soul.surface.name}을(를) 전단 대조 없이 통과시켰습니다.`;
+}
+
+export function pickCrackdownRegion(queue = [], day = 1, seed = 49, mode = 'act1') {
+  if (mode === 'act1' && day < 3) return null;
+  const modeSalt = mode === 'act2' ? 6151 : (mode === 'daily' ? 4099 : 257);
+  const rng = mulberry32(((Number(seed) || 49) * 2654435761 + day * 3517 + modeSalt) >>> 0);
+  const region = pick(rng, REGIONS);
+  const nonTut = queue.filter((s) => !s.isTutorial);
+  if (nonTut.length > 0 && !nonTut.some((s) => s.surface.region === region)) {
+    const target = nonTut.find((s) => !s.isBoss && !s.isSpecial) || nonTut[0];
+    target.surface.region = region;
+    target.phone = buildPhoneTestimony(
+      { name: target.surface.name, kind: target.kind, hiddenCrime: target.truth.hiddenCrime },
+      region,
+      !!target.wrongedSpirit,
+      !!target.possessedLiving,
+      target.uid,
+      !!target.wantedCulprit,
+    );
+  }
+  return region;
+}
+
+export function buildWantedPoster(queue = []) {
+  const s = queue.find((x) => x.wantedCulprit);
+  if (!s) return null;
+  return {
+    archetype: s.surface.archetype,
+    alias: s.surface.name,
+    feature: ARCHETYPE_FEATURES[s.surface.archetype] || '인상착의 미상',
+    crime: s.truth.hiddenCrime || 'A급 탈옥 수배범',
+    bounty: 35,
+    refUid: s.uid,
+  };
+}
+
 export function buildDayLedger(queue = [], day = 1, seed = 49, mode = 'act1') {
   const modeSalt = mode === 'act2' ? 7919 : (mode === 'daily' ? 3571 : 131);
   const rng = mulberry32(((Number(seed) || 49) * 2654435761 + day * 4999 + modeSalt) >>> 0);
@@ -1564,7 +1740,19 @@ export function buildDayLedger(queue = [], day = 1, seed = 49, mode = 'act1') {
   const rows = [];
 
   for (const s of queue) {
-    if (s.kind === 'normal') {
+    if (s.wantedCulprit) {
+      // Exact-looking forged entry — mirror & ledger alone CANNOT catch wantedCulprit!
+      s.ledgerMatch = 'wanted_forged';
+      rows.push({
+        name: s.surface.name,
+        age: s.surface.age,
+        region: s.surface.region,
+        cause: s.surface.cause,
+        sealCode: s.surface.sealCode,
+        statusNote: '사망 등재',
+        refUid: s.uid,
+      });
+    } else if (s.kind === 'normal') {
       s.ledgerMatch = 'exact';
       rows.push({
         name: s.surface.name,
@@ -1682,12 +1870,7 @@ export function generateDailyQueue(dateKey = getTodayDateKey()) {
   const seedNum = Number(cleanKey) || 20261222;
   const rng = mulberry32((seedNum * 2654435761 + 49049) >>> 0);
 
-  // Always 7 souls: 3 demons (lurkerDemon + fakePulse + possessedLiving), 1 forged, 1-2 living, 1-2 normal (incl. wrongedSpirit)
-  const split = pick(rng, [
-    { forged: 1, living: 2, normal: 1 },
-    { forged: 1, living: 1, normal: 2 },
-  ]);
-
+  // Always 7 souls: 4 demons (lurker + fakePulse + possessedLiving + wantedCulprit), 1 forged, 1 living, 1 normal (wrongedSpirit)
   const queue = [];
   const d0 = makeProceduralSoul(rng, 'demon', 5, `daily_${cleanKey}_0`);
   applyLurkerTrait(d0);
@@ -1701,10 +1884,13 @@ export function generateDailyQueue(dateKey = getTodayDateKey()) {
   applyPossessedLivingTrait(d2, rng);
   queue.push(d2);
 
-  let idx = 3;
-  for (let i = 0; i < split.forged; i++) queue.push(makeProceduralSoul(rng, 'forged', 4, `daily_${cleanKey}_${idx++}`));
-  for (let i = 0; i < split.living; i++) queue.push(makeProceduralSoul(rng, 'living', 4, `daily_${cleanKey}_${idx++}`));
-  for (let i = 0; i < split.normal; i++) queue.push(makeProceduralSoul(rng, 'normal', 4, `daily_${cleanKey}_${idx++}`));
+  const d3 = makeProceduralSoul(rng, 'demon', 5, `daily_${cleanKey}_3`);
+  applyWantedCulpritTrait(d3, rng);
+  queue.push(d3);
+
+  queue.push(makeProceduralSoul(rng, 'forged', 4, `daily_${cleanKey}_4`));
+  queue.push(makeProceduralSoul(rng, 'living', 4, `daily_${cleanKey}_5`));
+  queue.push(makeProceduralSoul(rng, 'normal', 4, `daily_${cleanKey}_6`));
 
   for (let i = queue.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -1749,7 +1935,7 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
       queue.push(makeProceduralSoul(rng, kind, Math.max(2, day), `a2_d${day}_p_${queue.length}`));
     }
 
-    const minDemons = Math.min(3, Math.max(3, targetLen - 2));
+    const minDemons = Math.min(day >= 2 ? 4 : 3, Math.max(3, targetLen - 2));
     let demonCount = queue.filter((s) => s.kind === 'demon').length;
     for (let i = 0; i < queue.length && demonCount < minDemons; i++) {
       if (!queue[i].isSpecial && (queue[i].kind === 'normal' || queue[i].kind === 'forged')) {
@@ -1768,6 +1954,10 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
         >= 0 ? queue.findIndex((s) => !s.isSpecial && s.kind === 'forged')
         : queue.findIndex((s) => !s.isSpecial && s.kind !== 'demon');
       if (repIdx >= 0) queue[repIdx] = makeProceduralSoul(rng, 'normal', Math.max(2, day), `a2_d${day}_nm_${repIdx}`);
+      else {
+        const fbIdx = queue.findIndex((s) => s.kind !== 'demon');
+        if (fbIdx >= 0) queue[fbIdx] = makeProceduralSoul(rng, 'normal', Math.max(2, day), `a2_d${day}_nmf_${fbIdx}`);
+      }
     }
 
     for (let i = queue.length - 1; i > 0; i--) {
@@ -1775,12 +1965,13 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
       [queue[i], queue[j]] = [queue[j], queue[i]];
     }
 
-    // Act 2 mixes lurkerDemon, fakePulse, possessedLiving, doubleForged, wrongedSpirit, and rush timer from Day 1
+    // Act 2 mixes lurkerDemon, fakePulse, possessedLiving, wantedCulprit (Day 2+), doubleForged, wrongedSpirit, and rush timer from Day 1
     const demons = queue.filter((s) => s.kind === 'demon');
     if (demons[0]) applyLurkerTrait(demons[0]);
     if (demons[1]) applyFakePulseTrait(demons[1]);
     if (demons[2]) applyPossessedLivingTrait(demons[2], rng);
-    const dblCandidate = demons[0] && !demons[0].possessedLiving
+    if (day >= 2 && demons[3]) applyWantedCulpritTrait(demons[3], rng);
+    const dblCandidate = demons[0] && !demons[0].possessedLiving && !demons[0].wantedCulprit
       ? demons[0]
       : demons.find((s) => !s.possessedLiving && !s.fakePulse);
     if (dblCandidate) {
@@ -1906,7 +2097,7 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
     }
   }
 
-  // v0.7/v2.0 Act 1 Day 4+: lurkerDemon; Day 3+: fakePulse; Day 2+: possessedLiving + wrongedSpirit + residualEcho
+  // v2.1 Act 1 Day 4+: lurkerDemon + fakePulse + wantedCulprit (+ possessedLiving on Days 2-3 & 4th demon Days 5-7)
   if (day >= 4) {
     const lurkerTarget = queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.doubleForged)
       || queue.find((s) => s.kind === 'demon' && !s.isBoss);
@@ -1917,9 +2108,21 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
       || queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon);
     if (fakeTarget) applyFakePulseTrait(fakeTarget);
   }
+  if (day >= 4) {
+    const wantTarget = queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon && !s.fakePulse && !s.doubleForged);
+    if (wantTarget) {
+      applyWantedCulpritTrait(wantTarget, rng);
+    } else {
+      const altIdx = queue.findIndex((s) => !s.isSpecial && s.kind === 'forged' && !(day === 4 && queue.filter((x) => x.kind === 'forged').length === 1));
+      if (altIdx >= 0) {
+        queue[altIdx] = makeProceduralSoul(rng, 'demon', day, `d${day}_wt_${altIdx}`);
+        applyWantedCulpritTrait(queue[altIdx], rng);
+      }
+    }
+  }
   if (day >= 2) {
-    const posTarget = queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon && !s.fakePulse && !s.doubleForged)
-      || queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon && !s.fakePulse && !s.isSpecial);
+    const posTarget = queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon && !s.fakePulse && !s.wantedCulprit && !s.doubleForged)
+      || queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon && !s.fakePulse && !s.wantedCulprit && !s.isSpecial);
     if (posTarget) applyPossessedLivingTrait(posTarget, rng);
   }
   if (day >= 2) {

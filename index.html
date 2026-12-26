@@ -343,9 +343,9 @@
       opacity: 0;
       transition: opacity 0.16s ease;
       z-index: 16;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      line-height: 1.3;
+      word-break: keep-all;
       box-shadow: 0 3px 8px rgba(28, 26, 24, 0.35);
     }
 
@@ -639,6 +639,238 @@
       font-size: 10px;
       font-weight: 700;
       word-break: keep-all;
+    }
+
+    /* v2.1 Tabbed Ledger / Wanted Poster */
+    .tab-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      padding: 6px 8px;
+      border-radius: 3px;
+      border: 1.8px solid var(--wood-border);
+      background: var(--hanji-shade);
+      color: var(--ink);
+      font-family: var(--font-serif);
+      font-size: 11.5px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--desk);
+      color: var(--hanji-light);
+      border-color: var(--ink);
+    }
+
+    .tab-btn.has-wanted::after {
+      content: " ●";
+      color: var(--seal-red);
+      font-size: 9px;
+      vertical-align: middle;
+    }
+
+    .wanted-card {
+      background: var(--hanji-light);
+      border: 2.5px solid var(--ink);
+      border-top: 6px solid var(--seal-red);
+      border-radius: 3px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .wanted-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1.5px dashed var(--wood-border);
+      padding-bottom: 4px;
+    }
+
+    .wanted-stamp {
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--seal-red);
+      letter-spacing: 1px;
+    }
+
+    .wanted-bounty {
+      font-size: 10.5px;
+      font-weight: 900;
+      color: var(--hanji-light);
+      background: var(--seal-red);
+      padding: 1px 6px;
+      border-radius: 2px;
+      white-space: nowrap;
+    }
+
+    .wanted-body {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .wanted-portrait {
+      width: 96px;
+      height: 96px;
+      object-fit: cover;
+      border: 2px solid var(--ink);
+      border-radius: 2px;
+      background: var(--hanji-shade);
+      filter: grayscale(1) contrast(1.18) sepia(0.28);
+      flex: 0 0 auto;
+    }
+
+    .wanted-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--ink);
+      min-width: 0;
+      word-break: keep-all;
+    }
+
+    .wanted-meta b {
+      font-family: var(--font-serif);
+      color: var(--desk);
+      margin-right: 3px;
+    }
+
+    /* v2.1 Cumulative Edicts Modal */
+    .edict-summary-chips {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .edict-chip {
+      padding: 5px 8px;
+      border-radius: 3px;
+      background: var(--hanji-light);
+      border: 1.5px solid var(--ink);
+      border-left: 4px solid var(--seal-red);
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--ink);
+      word-break: keep-all;
+    }
+
+    .edict-chip.jade { border-left-color: var(--jade); }
+
+    .edict-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 52dvh;
+      overflow-y: auto;
+    }
+
+    .edict-item {
+      padding: 7px 9px;
+      border-radius: 3px;
+      background: var(--hanji-light);
+      border: 1.5px solid var(--wood-border);
+      font-size: 10.5px;
+      line-height: 1.42;
+      color: var(--ink);
+      word-break: keep-all;
+    }
+
+    .edict-item.is-new {
+      border-color: var(--seal-red);
+      background: var(--hanji);
+    }
+
+    .edict-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 2px;
+      font-family: var(--font-serif);
+      font-weight: 900;
+      font-size: 11.5px;
+      color: var(--desk);
+    }
+
+    .edict-new-badge {
+      font-family: var(--font-sans);
+      font-size: 9px;
+      font-weight: 900;
+      background: var(--seal-red);
+      color: var(--hanji-light);
+      padding: 0 5px;
+      border-radius: 2px;
+    }
+
+    /* v2.1 3-Choice Evidence Interrogation Popover */
+    .interrogate-pop {
+      position: absolute;
+      right: 8px;
+      bottom: 6px;
+      width: min(226px, calc(100% - 16px));
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      padding: 7px 8px;
+      border-radius: 4px;
+      background: var(--hanji-light);
+      border: 2px solid var(--ink);
+      border-top: 4px solid var(--seal-red);
+      box-shadow: 0 6px 16px rgba(28, 26, 24, 0.45);
+      z-index: 18;
+    }
+
+    .interrogate-pop.open { display: flex; }
+
+    /* Raise interrogation popover above bribe banner when bribe is visible */
+    .stage-wrap.has-bribe .interrogate-pop { bottom: 64px; }
+
+    .ipop-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-serif);
+      font-size: 10.5px;
+      font-weight: 900;
+      color: var(--seal-red);
+    }
+
+    .ipop-close {
+      border: none;
+      background: transparent;
+      color: var(--wood-border);
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .ipop-btn {
+      width: 100%;
+      text-align: left;
+      padding: 6px 8px;
+      border-radius: 3px;
+      border: 1.5px solid var(--ink);
+      background: var(--hanji);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      word-break: keep-all;
+    }
+
+    .ipop-btn:hover, .ipop-btn:active {
+      background: var(--desk);
+      color: var(--hanji-light);
     }
 
     .interrogate-btn:active:not(:disabled) {
@@ -1435,6 +1667,16 @@
         <button class="phone-slip-close" id="btnClosePhone" aria-label="녹취 닫기">×</button>
       </div>
 
+      <div class="interrogate-pop" id="interrogatePop" role="menu" aria-label="추궁 근거 선택">
+        <div class="ipop-hdr">
+          <span>들이밀 근거 선택</span>
+          <button class="ipop-close" id="btnCloseIpop" aria-label="추궁 닫기">×</button>
+        </div>
+        <button class="ipop-btn" id="btnIqFace" data-ev="face">① 얼굴·외모 모순 추궁</button>
+        <button class="ipop-btn" id="btnIqLedger" data-ev="ledger">② 명부·코드 불일치 추궁</button>
+        <button class="ipop-btn" id="btnIqPhone" data-ev="phone">③ 심박·전화 증언 추궁</button>
+      </div>
+
       <div class="bribe-banner" id="bribeBanner">
         <div class="bribe-copy">
           <div class="bribe-title" id="bribeTitle">노잣돈 봉투 제시</div>
@@ -1578,16 +1820,35 @@
       </div>
     </section>
 
-    <!-- v2.0 Day Death Ledger Drawer -->
+    <!-- v2.1 Cumulative Edicts Modal -->
+    <section class="overlay" id="ovEdicts" role="dialog" aria-modal="true" aria-labelledby="edictsTitle">
+      <div class="clipboard">
+        <div class="panel-hdr">
+          <h2 class="panel-title" id="edictsTitle">누적 염라 칙령집</h2>
+          <button class="wood-btn" id="btnCloseEdicts" title="닫기">닫기</button>
+        </div>
+        <div class="edict-summary-chips" id="edictSummaryChips"></div>
+        <div class="edict-list" id="edictList"></div>
+      </div>
+    </section>
+
+    <!-- v2.1 Day Death Ledger & Wanted Poster Tabbed Drawer -->
     <section class="overlay" id="ovLedger" role="dialog" aria-modal="true" aria-labelledby="ledgerTitle">
       <div class="clipboard">
         <div class="panel-hdr">
-          <h2 class="panel-title" id="ledgerTitle">당일 저승 명부</h2>
+          <h2 class="panel-title" id="ledgerTitle">당일 명부 · 수배 전단</h2>
           <button class="wood-btn" id="btnCloseLedger" title="닫기">닫기</button>
         </div>
-        <div class="ledger-current" id="ledgerCurrentPass"></div>
-        <div class="setting-desc">통행증의 성명 · 나이 · 거주지 · #관인코드 4자리가 명부와 정확히 일치하는지 직접 대조하세요.</div>
-        <div class="ledger-list" id="ledgerList"></div>
+        <div class="tab-row">
+          <button class="tab-btn active" id="tabLedger">당일 명부</button>
+          <button class="tab-btn" id="tabWanted">수배 전단</button>
+        </div>
+        <div id="ledgerPane" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="ledger-current" id="ledgerCurrentPass"></div>
+          <div class="setting-desc">통행증의 성명 · 나이 · 거주지 · #관인코드 4자리가 명부와 정확히 일치하는지 직접 대조하세요.</div>
+          <div class="ledger-list" id="ledgerList"></div>
+        </div>
+        <div id="wantedPane" style="display:none;flex-direction:column;gap:8px;"></div>
       </div>
     </section>
 
@@ -1600,14 +1861,12 @@
         </div>
         <div class="meta-box" id="codexMeta"></div>
         <div style="font-size:11px;line-height:1.5;color:var(--ink);background:var(--hanji-light);border:1.5px solid var(--wood-border);border-radius:3px;padding:8px 9px;">
-          <b style="color:var(--seal-red);font-family:var(--font-serif);">v2.0 창구 3도구 교차 추리 규칙:</b><br/>
-          · <b>① 업경대</b>: 얼굴·심박(먹색 4종)·관인 1차 확인 (거울만으로 확정 금지!)<br/>
-          · <b>② 당일 명부</b>: 성명·나이·거주지·<b>#관인코드 4자리</b> 일치 여부 대조<br/>
-          · <b>③ 이승전화</b>: 손님당 1회 무료, 병원·경찰·가족 현장 증언 청취<br/>
-          · <b>억울한 원귀</b>: 거울엔 악귀처럼 변이돼도 <b>명부 일치 + 무죄 증언</b> → <b>환생</b><br/>
-          · <b>육신 빙의 악귀</b>: 심박 <b>66~84 BPM</b> 정상 파형이지만 <b>명부 사망 확정 + 시체 실종</b> → <b>지옥행</b><br/>
-          · <b>심전도 4종</b>: 0 BPM(무맥) / 18~26 BPM(급사 잔향·정상) / 64~86 BPM(산사람 또는 빙의 악귀!) / 142~168 BPM(가짜 심박·악귀)<br/>
-          · <b>청탁 봉투·위조·잠복</b>: 봉투만으로 지옥행 금지 · 사진/관인 대조 · 잠복 0.9초 응시 · 교차감식 <b>+25냥</b>
+          <b style="color:var(--seal-red);font-family:var(--font-serif);">v2.1 창구 3도구 · 누적 칙령 · 수배 전단 규칙:</b><br/>
+          · <b>① 업경대 / ② 명부·수배 전단 / ③ 이승전화</b>로 교차 검증하세요.<br/>
+          · <b>누적 칙령집</b>(상단 칙령 바 클릭): 3일차+ 단속 지역 전화 필수(미확인 -30냥) · 6일차+ 64~86 BPM 전원 명부+전화 필수(-25냥)<br/>
+          · <b>A급 수배 전단</b>(4일차+): 명부·관인·심박까지 완벽 위조한 탈옥 악귀 1명 잠입 → [명부→수배 전단] 초상 대조 검거 시 <b>+35냥</b><br/>
+          · <b>증거 지목형 추궁</b>: [추궁] 탭 → 근거 3지선다(얼굴·명부·전화). 정타 시 자백/잠복 노출 + <b>+15냥</b>, 헛짚으면 결정적 힌트 없음<br/>
+          · <b>억울한 원귀</b>: 변이 얼굴이어도 명부 일치·무죄 증언 → <b>환생</b> / <b>빙의 악귀</b>: 66~84 BPM이어도 사망 확정·시체 실종 → <b>지옥행</b>
         </div>
         <div class="codex-list" id="codexList"></div>
       </div>
@@ -1676,7 +1935,7 @@
           </div>
         </div>
         <div class="setting-desc" style="text-align:center;">
-          버전 v2.0.0 · 오프라인 완결판 · 모든 데이터는 이 기기(localStorage)에만 저장됩니다.
+          버전 v2.1.0 · 오프라인 완결판 · 모든 데이터는 이 기기(localStorage)에만 저장됩니다.
         </div>
       </div>
     </section>
