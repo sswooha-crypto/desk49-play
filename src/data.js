@@ -1866,6 +1866,79 @@ function applyWantedCulpritTrait(soul, rng) {
   soul.truth.mistakeNote = `명부까지 완벽 위조한 A급 수배범 ${soul.surface.name}을(를) 전단 대조 없이 통과시켰습니다.`;
 }
 
+function diversifyWantedCulprits(queue, rng, day) {
+  const wantedIndices = [];
+  for (let i = 0; i < queue.length; i++) {
+    if (queue[i] && queue[i].wantedCulprit) wantedIndices.push(i);
+  }
+  if (wantedIndices.length < 2) return;
+
+  const usedArch = new Set();
+  const usedCrimes = new Set();
+  const usedNames = new Set(queue.map((s) => s.surface?.name).filter(Boolean));
+  const usedByOthers = new Set(queue.map((s) => s.surface?.archetype).filter(Boolean));
+
+  for (let k = 0; k < wantedIndices.length; k++) {
+    const idx = wantedIndices[k];
+    let s = queue[idx];
+    const curArch = s.surface.archetype;
+    const curCrime = s.truth.hiddenCrime;
+    let archChanged = false;
+    let crimeChanged = false;
+
+    if (usedArch.has(curArch)) {
+      const freshPool = ARCHETYPES.filter((a) => !usedArch.has(a) && !usedByOthers.has(a));
+      const fallbackPool = ARCHETYPES.filter((a) => !usedArch.has(a));
+      const newArch = pick(rng, freshPool.length ? freshPool : fallbackPool);
+      if (newArch) {
+        if (s.isSpecial) {
+          const fresh = makeProceduralSoul(rng, 'demon', day, s.uid || `d${day}_wt_div_${idx}`);
+          fresh.surface.region = s.surface.region;
+          fresh.surface.archetype = newArch;
+          queue[idx] = fresh;
+          s = fresh;
+          applyWantedCulpritTrait(s, rng);
+        }
+        s.surface.archetype = newArch;
+        let newName = s.surface.name.slice(0, 1) + pickGivenName(rng, newArch);
+        for (let tries = 0; tries < 8 && usedNames.has(newName); tries++) {
+          newName = pick(rng, SURNAMES) + pickGivenName(rng, newArch);
+        }
+        usedNames.delete(queue[idx].surface.name);
+        s.surface.name = newName;
+        usedNames.add(newName);
+        const [minA, maxA] = ARCHETYPE_AGE_RANGE[newArch] || [25, 65];
+        s.surface.age = minA + Math.floor(rng() * (maxA - minA + 1));
+        usedByOthers.add(newArch);
+        archChanged = true;
+      }
+    }
+
+    if (usedCrimes.has(s.truth.hiddenCrime)) {
+      const availCrimes = WANTED_CRIMES.filter((c) => !usedCrimes.has(c));
+      if (availCrimes.length > 0) {
+        s.truth.hiddenCrime = pick(rng, availCrimes);
+        crimeChanged = true;
+      }
+    }
+
+    if (archChanged || crimeChanged) {
+      s.phone = buildPhoneTestimony(
+        { name: s.surface.name, kind: 'demon', hiddenCrime: s.truth.hiddenCrime },
+        s.surface.region,
+        false,
+        false,
+        s.uid,
+        true,
+      );
+      s.truth.mistakeNote = `명부까지 완벽 위조한 A급 수배범 ${s.surface.name}을(를) 전단 대조 없이 통과시켰습니다.`;
+    }
+
+    usedArch.add(s.surface.archetype);
+    usedCrimes.add(s.truth.hiddenCrime);
+  }
+}
+
 export function pickCrackdownRegion(queue = [], day = 1, seed = 49, mode = 'act1') {
   if (mode === 'act1' && day < 3) return null;
   const modeSalt = mode === 'act2' ? 6151 : (mode === 'daily' ? 4099 : 257);
@@ -2247,6 +2320,7 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
       fixedIndices.add(queue.length - 1);
     }
 
+    diversifyWantedCulprits(queue, rng, day);
     avoidAdjacentArchetypes(queue, rng, fixedIndices);
 
     if (day >= 9) {
@@ -2421,7 +2495,9 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
   // v2.2 Day 7: Moral dilemma father (김성호) — law vs mercy
   if (day === 7) {
     const fSlot = queue.findIndex((s) => !s.isSpecial && s.kind === 'forged');
-    const fb = fSlot >= 0 ? fSlot : queue.findIndex((s) => !s.isSpecial && s.kind !== 'demon' && s.kind !== 'normal');
+    const fb1 = fSlot >= 0 ? fSlot : queue.findIndex((s) => !s.isSpecial && s.kind !== 'demon' && s.kind !== 'normal');
+    const fb2 = fb1 >= 0 ? fb1 : queue.findIndex((s) => !s.isSpecial && !s.isBoss && !s.wantedCulprit && !s.lurkerDemon && !s.fakePulse && !s.possessedLiving && !s.doubleForged);
+    const fb = fb2 >= 0 ? fb2 : queue.findIndex((s) => !s.isBoss && !s.wantedCulprit);
     const dSoul = normalizeSoul({ ...DILEMMA_FATHER, isSpecial: false }, 'd7_dilemma_father', 7);
     if (fb >= 0) queue[fb] = dSoul;
     else queue[Math.min(queue.length - 1, 2)] = dSoul;
@@ -2429,7 +2505,9 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
   // v2.2 Day 8: Moral dilemma whistleblower (이정직) — protect vs HQ silence
   if (day === 8) {
     const nSlot = queue.findIndex((s) => !s.isSpecial && s.kind === 'normal' && !s.wrongedSpirit);
-    const fb = nSlot >= 0 ? nSlot : queue.findIndex((s) => !s.isSpecial && s.kind === 'normal');
+    const fb1 = nSlot >= 0 ? nSlot : queue.findIndex((s) => !s.isSpecial && s.kind === 'normal');
+    const fb2 = fb1 >= 0 ? fb1 : queue.findIndex((s) => !s.isSpecial && !s.isBoss && !s.wantedCulprit && !s.lurkerDemon && !s.fakePulse && !s.possessedLiving && !s.doubleForged);
+    const fb = fb2 >= 0 ? fb2 : queue.findIndex((s) => !s.isBoss && !s.wantedCulprit);
     const wSoul = normalizeSoul({ ...DILEMMA_WHISTLEBLOWER, isSpecial: false }, 'd8_dilemma_wb', 8);
     if (fb >= 0) queue[fb] = wSoul;
     else queue[Math.min(queue.length - 1, 2)] = wSoul;
@@ -2456,6 +2534,9 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
     const fbIdx = slotIdx >= 0 ? slotIdx : queue.findIndex((s) => !s.isSpecial && !s.isDilemma && !s.doubleForged && !s.lurkerDemon && !s.wantedCulprit);
     if (cSoul && fbIdx >= 0) queue[fbIdx] = cSoul;
   }
+
+  // v2.3 Diversify dual wanted culprits (unique archetype & crime per day)
+  diversifyWantedCulprits(queue, rng, day);
 
   // v0.6 Shuffle guard: prevent identical archetypes from appearing back-to-back on the same day
   avoidAdjacentArchetypes(queue, rng, fixedIndices);
