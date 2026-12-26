@@ -3,9 +3,9 @@
  * Pure ES module — safe for both Browser and Node.js testing.
  */
 
-export const BAIL_TARGET = 1500;
-export const ACT2_BAIL_TARGET = 2200;
-export const TOTAL_DAYS = 7;
+export const BAIL_TARGET = 2400;
+export const ACT2_BAIL_TARGET = 3400;
+export const TOTAL_DAYS = 10;
 export const SURFACE_TODAY = '2026.12.22';
 
 export const REGIONS = [
@@ -105,21 +105,43 @@ export const CUMULATIVE_EDICTS = [
   {
     day: 7,
     tag: '7일차',
-    title: '최종 흑천마 교차 심문',
-    desc: '마지막 손님 흑천마는 다단 증거 지목 추궁과 업경대·관인 이중 감식이 필요합니다.',
+    title: '도덕 딜레마 심판',
+    desc: '법과 온정 사이에 선 사연 있는 방문자가 옵니다. 선택은 다음 날 [저승일보] 1면과 엔딩을 가릅니다.',
+  },
+  {
+    day: 8,
+    tag: '8일차',
+    title: '연속 수배 2인 체제',
+    desc: '명부까지 완벽 위조한 A급 탈옥 악귀 2명이 동시에 잠입합니다. [수배 전단] 2장을 모두 대조하세요.',
+  },
+  {
+    day: 9,
+    tag: '9일차',
+    title: '긴급 민원 동시 압박',
+    desc: '긴급 민원 제한 시간이 12초로 줄어들며 하루 2명이 연달아 들이닥칩니다.',
+  },
+  {
+    day: 10,
+    tag: '10일차',
+    title: '최종 흑천마 총결산',
+    desc: '마지막 손님 흑천마 다단 증거 추궁과 보석금 최종 상환 마감일입니다.',
   },
 ];
 
-export function getActiveEdicts(day = 1, mode = 'act1', crackdownRegion = null, wantedPoster = null) {
+export function getActiveEdicts(day = 1, mode = 'act1', crackdownRegion = null, wantedPosterOrList = null) {
   const effectiveDay = mode === 'daily'
     ? 4
-    : (mode === 'act2' ? Math.max(4, Math.min(7, Number(day) || 1)) : Math.min(7, Math.max(1, Number(day) || 1)));
+    : (mode === 'act2' ? Math.max(4, Math.min(TOTAL_DAYS, Number(day) || 1)) : Math.min(TOTAL_DAYS, Math.max(1, Number(day) || 1)));
+  const posters = Array.isArray(wantedPosterOrList)
+    ? wantedPosterOrList
+    : (wantedPosterOrList ? [wantedPosterOrList] : []);
   return CUMULATIVE_EDICTS.filter((e) => e.day <= effectiveDay).map((e) => {
     let desc = e.desc;
     if (e.day === 3 && crackdownRegion) {
       desc = `오늘 단속 지역: [${crackdownRegion}]. 해당 지역 방문자는 [이승전화] 필수 확인 (미확인 통과 시 -30냥).`;
-    } else if (e.day === 4 && wantedPoster) {
-      desc = `오늘 수배범: ${wantedPoster.alias} (${wantedPoster.feature}). [명부→수배 전단] 초상 대조 필수 (+35냥).`;
+    } else if (e.day === 4 && posters.length > 0) {
+      const names = posters.map((wp) => `${wp.alias}(${wp.feature})`).join(' · ');
+      desc = `오늘 수배범(${posters.length}명): ${names}. [명부→수배 전단] 초상 대조 필수 (+35냥).`;
     }
     return { ...e, desc, isNew: e.day === effectiveDay || (mode === 'act2' && day === 1 && e.day <= 4) };
   });
@@ -165,21 +187,21 @@ export const VERDICTS = {
 export const DAY_EDICTS = [
   {
     day: 1,
-    daysLeft: 7,
+    daysLeft: 10,
     quota: 4,
     title: '착오 입사 통보',
-    shortRule: '업경대·명부·전화 교차 확인 · 1,500냥',
-    briefing: '명부 착오로 끌려왔다. 거울만 믿지 말고 [명부]와 [이승전화]까지 대조해야 진짜 망자를 가려낼 수 있다.',
+    shortRule: '업경대·명부·전화 교차 확인 · 2,400냥',
+    briefing: '명부 착오로 끌려왔다. 10일 안에 보석금 2,400냥을 못 모으면 여기 정규직으로 눌러앉는다.',
     auditBase: 0.0,
     bribeRate: 0.22,
     weights: { normal: 0.35, demon: 0.35, forged: 0.0, living: 0.30 },
   },
   {
     day: 2,
-    daysLeft: 6,
+    daysLeft: 9,
     quota: 5,
     title: '관인 위조 경보',
-    shortRule: '억울한 원귀·빙의 악귀 혼재 · 명부 코드 & 전화 필수',
+    shortRule: '억울한 원귀·빙의 악귀 · 코드 & 전화 필수',
     briefing: '괴물 얼굴이라고 다 악귀가 아니고, 심박이 뛴다고 다 산 사람도 아니다. 명부 코드와 전화 증언을 대조하라.',
     auditBase: 0.10,
     bribeRate: 0.35,
@@ -187,58 +209,91 @@ export const DAY_EDICTS = [
   },
   {
     day: 3,
-    daysLeft: 5,
-    quota: 5,
-    title: '공란의 사망란',
-    shortRule: '붉은 옷 위장 악귀 급증 · 거울 영력 아껴 얼굴부터',
-    briefing: '창구 인사기록에서 내 사망란이 비어 있는 걸 봤다. 돌아갈 길은 아직 열려 있다.',
-    auditBase: 0.15,
-    bribeRate: 0.42,
+    daysLeft: 8,
+    quota: 6,
+    title: '특별 단속 지역령',
+    shortRule: '단속 지역 방문자 전화 필수 (-30냥)',
+    briefing: '창구 인사기록에서 내 사망란이 비어 있는 걸 봤다. 오늘부터 단속 지역 손님은 전화 확인이 필수다.',
+    auditBase: 0.14,
+    bribeRate: 0.40,
     weights: { normal: 0.24, demon: 0.34, forged: 0.22, living: 0.20 },
   },
   {
     day: 4,
-    daysLeft: 4,
+    daysLeft: 7,
     quota: 6,
-    title: '오발송 혼선 주간',
-    shortRule: '산 사람 급증 · 사인 믿지 말고 가슴 심박 체크',
-    briefing: '나처럼 멀쩡히 숨 쉬는데 끌려온 사람이 늘었다. 서류가 멀쩡해도 가슴부터 훑어라.',
+    title: '수배 전단 발령',
+    shortRule: 'A급 탈옥 악귀 1명 · 전단 대조 필수',
+    briefing: '명부까지 완벽 위조한 탈옥 악귀가 섞였다. [명부→수배 전단]의 초상과 특징을 꼭 외워 둬라.',
     auditBase: 0.18,
     bribeRate: 0.40,
     weights: { normal: 0.20, demon: 0.28, forged: 0.20, living: 0.32 },
   },
   {
     day: 5,
-    daysLeft: 3,
-    quota: 6,
+    daysLeft: 6,
+    quota: 7,
     title: '감사반 주시령',
-    shortRule: '뇌물 거절 청렴 수당 ×2 · 감사 위험 주의',
+    shortRule: '뇌물 거절 청렴 수당 ×2 · 감사 주의',
     briefing: '본부 감사관이 아침부터 장부를 뒤졌다. 노잣돈 봉투가 두꺼울수록 뒤탈도 커진다.',
-    auditBase: 0.28,
-    bribeRate: 0.55,
+    auditBase: 0.26,
+    bribeRate: 0.52,
     weights: { normal: 0.20, demon: 0.28, forged: 0.30, living: 0.22 },
   },
   {
     day: 6,
-    daysLeft: 2,
+    daysLeft: 5,
     quota: 7,
-    title: '마감 전야 압박',
-    shortRule: '해 뜨기까지 하루 · 추궁과 3부위 선별 대조',
-    briefing: '내일 새벽이면 보석금 납부 마감이다. 장비에 쓸지 남겨 둘지 정산에서 계산하자.',
-    auditBase: 0.32,
-    bribeRate: 0.50,
+    title: '심박 이중 확인령',
+    shortRule: '64~86 BPM 전원 명부+전화 필수 (-25냥)',
+    briefing: '이제 심장이 뛴다고 바로 넘길 수 없다. 명부와 전화 둘 다 확인하지 않으면 벌금이다.',
+    auditBase: 0.30,
+    bribeRate: 0.48,
     weights: { normal: 0.20, demon: 0.28, forged: 0.28, living: 0.24 },
   },
   {
     day: 7,
-    daysLeft: 1,
-    quota: 7,
-    title: '최종 심판일',
-    shortRule: '흑천마 & 귀환 영수증 · 1,500냥 상환 마감',
-    briefing: '오늘 마감 도장을 찍으면 끝이다. 1,500냥 영수증을 쥐고 이승으로 나갈 수 있을까.',
-    auditBase: 0.35,
-    bribeRate: 0.52,
+    daysLeft: 4,
+    quota: 8,
+    title: '법과 온정의 갈림길',
+    shortRule: '사연 있는 위조범 방문 · 엔딩 분기',
+    briefing: '어린 딸 수술비 때문에 손을 댄 가장이 온다는 소문이다. 법대로 보낼지, 눈감을지 네 몫이다.',
+    auditBase: 0.32,
+    bribeRate: 0.50,
     weights: { normal: 0.18, demon: 0.30, forged: 0.28, living: 0.24 },
+  },
+  {
+    day: 8,
+    daysLeft: 3,
+    quota: 8,
+    title: '연속 수배 2인 체제',
+    shortRule: '수배범 2명 · 내부 고발자 영혼 등장',
+    briefing: '명부 조작을 폭로한 내부 고발자가 온다. 본청 입막음을 받을지 진실을 지킬지 결단하라.',
+    auditBase: 0.34,
+    bribeRate: 0.52,
+    weights: { normal: 0.18, demon: 0.34, forged: 0.26, living: 0.22 },
+  },
+  {
+    day: 9,
+    daysLeft: 2,
+    quota: 9,
+    title: '마감 전야 긴급 압박',
+    shortRule: '긴급 민원 12초 × 2명 · 수배 2인',
+    briefing: '내일 새벽이면 보석금 2,400냥 납부 마감이다. 12초짜리 긴급 민원이 두 차례 몰아친다.',
+    auditBase: 0.36,
+    bribeRate: 0.54,
+    weights: { normal: 0.16, demon: 0.36, forged: 0.26, living: 0.22 },
+  },
+  {
+    day: 10,
+    daysLeft: 1,
+    quota: 10,
+    title: '최종 심판일',
+    shortRule: '흑천마 & 귀환 영수증 · 2,400냥 마감',
+    briefing: '열흘의 마지막 도장을 찍는다. 2,400냥 영수증과 진실이 너를 이승으로 돌려보낼 수 있을까.',
+    auditBase: 0.38,
+    bribeRate: 0.56,
+    weights: { normal: 0.16, demon: 0.36, forged: 0.26, living: 0.22 },
   },
 ];
 
@@ -272,18 +327,18 @@ export const ENDLESS_EDICTS = [
 export const ACT2_EDICTS = [
   {
     day: 1,
-    daysLeft: 7,
+    daysLeft: 10,
     quota: 5,
     title: '특별창구 소집령',
-    shortRule: '잠복 악귀·가짜 심박 혼합 · 목표 2,200냥',
-    briefing: '염라 특별 창구가 열렸다. 얼굴을 0.9초 이상 노려보고 가짜 심박까지 가려내야 2,200냥을 채운다.',
+    shortRule: '잠복·가짜심박·수배 · 목표 3,400냥',
+    briefing: '염라 특별 창구가 열렸다. 10일 동안 모든 도구를 동원해 보석금 3,400냥을 채워라.',
     auditBase: 0.12,
     bribeRate: 0.35,
     weights: { normal: 0.16, demon: 0.42, forged: 0.22, living: 0.20 },
   },
   {
     day: 2,
-    daysLeft: 6,
+    daysLeft: 9,
     quota: 6,
     title: '그림자 잠복 경보',
     shortRule: '잠복 악귀 급증 · 스쳐 지나가면 놓친다',
@@ -294,58 +349,91 @@ export const ACT2_EDICTS = [
   },
   {
     day: 3,
-    daysLeft: 5,
+    daysLeft: 8,
     quota: 6,
     title: '위조 맥박 확산',
-    shortRule: '가짜 심박 끊김 감시 · 얼굴 대조 필수',
-    briefing: '가슴 심전도가 140 BPM 넘게 폭주하거나 불규칙하게 끊긴다. 속으면 바로 파면 직행이다.',
+    shortRule: '가짜 심박 끊김 감시 · 단속 전화 필수',
+    briefing: '가슴 심전도가 140 BPM 넘게 폭주하거나 불규칙하게 끊긴다. 단속 지역 전화도 잊지 마라.',
     auditBase: 0.22,
     bribeRate: 0.45,
     weights: { normal: 0.14, demon: 0.40, forged: 0.24, living: 0.22 },
   },
   {
     day: 4,
-    daysLeft: 4,
+    daysLeft: 7,
     quota: 7,
     title: '이중 위장 합동전',
-    shortRule: '잠복 악귀 2명 · 긴급 민원 14초 제한',
-    briefing: '영력이 평소보다 빨리 닳는다. 추궁으로 잠복을 벗기면 거울 영력을 아낄 수 있다.',
-    auditBase: 0.28,
+    shortRule: '수배 전단 + 잠복 · 긴급 민원 14초',
+    briefing: '영력이 평소보다 빨리 닳는다. 근거 지목 추궁으로 잠복을 벗기면 영력을 아낄 수 있다.',
+    auditBase: 0.26,
     bribeRate: 0.48,
     weights: { normal: 0.14, demon: 0.42, forged: 0.22, living: 0.22 },
   },
   {
     day: 5,
-    daysLeft: 3,
+    daysLeft: 6,
     quota: 7,
     title: '특급 감찰 비상령',
     shortRule: '염라 감사관 불시 방문 · 이중위조+잠복',
     briefing: '감사관이 두 눈을 부릅뜨고 장부를 노린다. 노잣돈 봉투는 웬만하면 밀어내라.',
-    auditBase: 0.34,
+    auditBase: 0.30,
     bribeRate: 0.52,
     weights: { normal: 0.12, demon: 0.42, forged: 0.26, living: 0.20 },
   },
   {
     day: 6,
-    daysLeft: 2,
+    daysLeft: 5,
     quota: 8,
-    title: '진체 강림 전야',
-    shortRule: '8명 연달아 심판 · 잠복·심박·위조 총집합',
-    briefing: '내일이면 염라 대행 흑천마 진체가 온다. 오늘 안에 장비와 신뢰 인장을 다듬어 둬라.',
-    auditBase: 0.38,
-    bribeRate: 0.55,
+    title: '심박 이중 확인 특령',
+    shortRule: '64~86 BPM 전원 명부+전화 필수',
+    briefing: '심박 파형만으로 보냈다간 즉시 벌금이다. 빙의 악귀가 떼로 섞여 내려온다.',
+    auditBase: 0.33,
+    bribeRate: 0.54,
     weights: { normal: 0.12, demon: 0.44, forged: 0.24, living: 0.20 },
   },
   {
     day: 7,
-    daysLeft: 1,
+    daysLeft: 4,
     quota: 8,
+    title: '특별 감찰 중반전',
+    shortRule: '원귀·빙의·수배 전방위 교차 심판',
+    briefing: '남은 날이 사흘뿐이다. 오늘 하루 무오판으로 버텨 신뢰 인장을 되찾아라.',
+    auditBase: 0.35,
+    bribeRate: 0.54,
+    weights: { normal: 0.12, demon: 0.44, forged: 0.24, living: 0.20 },
+  },
+  {
+    day: 8,
+    daysLeft: 3,
+    quota: 9,
+    title: '연속 수배 2인 봉쇄령',
+    shortRule: '수배 전단 2장 · 완벽 위조 2명 잠입',
+    briefing: '명부까지 복제한 탈옥범이 둘이다. 창구 앞 얼굴과 수배 전단 2장을 꼼꼼히 대조하라.',
+    auditBase: 0.38,
+    bribeRate: 0.56,
+    weights: { normal: 0.12, demon: 0.46, forged: 0.22, living: 0.20 },
+  },
+  {
+    day: 9,
+    daysLeft: 2,
+    quota: 9,
+    title: '진체 강림 전야',
+    shortRule: '긴급 12초 × 2명 · 수배 2인',
+    briefing: '내일이면 염라 대행 흑천마 진체가 온다. 12초 압박 속에서도 흔들리지 마라.',
+    auditBase: 0.40,
+    bribeRate: 0.58,
+    weights: { normal: 0.12, demon: 0.46, forged: 0.22, living: 0.20 },
+  },
+  {
+    day: 10,
+    daysLeft: 1,
+    quota: 10,
     title: '대판관 최종 심판',
     shortRule: '흑천마 진체 (3단 추궁 · 잠복+이중위조)',
-    briefing: '2,200냥과 흑천마 진체 격파. 통과하면 삼도천 대판관 S+ 직인이 찍힌다.',
+    briefing: '3,400냥과 흑천마 진체 격파. 통과하면 삼도천 대판관 S+ 직인이 찍힌다.',
     auditBase: 0.42,
     bribeRate: 0.58,
-    weights: { normal: 0.12, demon: 0.44, forged: 0.24, living: 0.20 },
+    weights: { normal: 0.12, demon: 0.46, forged: 0.22, living: 0.20 },
   },
 ];
 
@@ -370,29 +458,29 @@ export function getDayConfig(day, mode = 'act1') {
     if (d <= ACT2_EDICTS.length) {
       return { ...ACT2_EDICTS[d - 1], day: d, isEndless: false, mode: 'act2' };
     }
-    const idx = (d - 8) % ENDLESS_EDICTS.length;
+    const idx = (d - 11) % ENDLESS_EDICTS.length;
     const base = ENDLESS_EDICTS[idx];
     return {
       day: d,
       daysLeft: 0,
-      quota: Math.min(10, 8 + Math.floor((d - 7) / 3)),
+      quota: Math.min(11, 10 + Math.floor((d - 10) / 3)),
       isEndless: true,
       mode: 'act2',
       ...base,
-      auditBase: Math.min(0.55, base.auditBase + 0.08 + (d - 8) * 0.02),
+      auditBase: Math.min(0.55, base.auditBase + 0.08 + (d - 11) * 0.02),
     };
   }
   if (d <= DAY_EDICTS.length) return { ...DAY_EDICTS[d - 1], day: d, isEndless: false, mode: 'act1' };
-  const idx = (d - 8) % ENDLESS_EDICTS.length;
+  const idx = (d - 11) % ENDLESS_EDICTS.length;
   const base = ENDLESS_EDICTS[idx];
   return {
     day: d,
     daysLeft: 0,
-    quota: Math.min(9, 7 + Math.floor((d - 7) / 3)),
+    quota: Math.min(11, 10 + Math.floor((d - 10) / 3)),
     isEndless: true,
     mode: 'act1',
     ...base,
-    auditBase: Math.min(0.50, base.auditBase + (d - 8) * 0.02),
+    auditBase: Math.min(0.50, base.auditBase + (d - 11) * 0.02),
   };
 }
 
@@ -401,7 +489,7 @@ export const UPGRADES = [
     id: 'wide_mirror',
     name: '광각 업경대',
     desc: '투시 반경 확장 + 손님당 영력·예비 영력 증가',
-    costs: [120, 220, 340],
+    costs: [120, 360, 620],
     maxLv: 3,
     statText: (lv) => `반경 ${58 + lv * 10}px · 영력 ${[100, 125, 155, 185][lv] || 100}+${[40, 80, 130, 190][lv] || 40}`,
   },
@@ -409,7 +497,7 @@ export const UPGRADES = [
     id: 'truth_bell',
     name: '진실의 방울',
     desc: '거울이 이상 부위 스칠 때 중립 청동 공명으로 알림',
-    costs: [140, 260],
+    costs: [140, 420],
     maxLv: 2,
     statText: (lv) => (lv === 0 ? '미장착' : (lv === 1 ? '얼굴·관인 감지' : '전부위 자동 공명')),
   },
@@ -417,15 +505,15 @@ export const UPGRADES = [
     id: 'divine_ink',
     name: '천벌 인주',
     desc: '정답 판정 일당 상승 + 목도장 타격 파편 강화',
-    costs: [150, 260, 380],
+    costs: [150, 420, 720],
     maxLv: 3,
-    statText: (lv) => `일당 +${Math.round([0, 20, 45, 70][lv] || 0)}%`,
+    statText: (lv) => `일당 +${Math.round([0, 15, 30, 45][lv] || 0)}%`,
   },
   {
     id: 'yama_pardon',
     name: '염라 면죄부',
     desc: '구매 시 신뢰도 +1 회복 + 감사 적발 확률 감소',
-    costs: [140, 240],
+    costs: [140, 420],
     maxLv: 2,
     statText: (lv) => `감사 -${[0, 18, 35][lv] || 0}%`,
   },
@@ -499,15 +587,25 @@ export const CODEX_REWARDS = [
   { count: 20, title: '저승창구 전설', perk: '정답 일당 +10%', bonus: { payBonus: 0.10 } },
 ];
 
-// v0.4 3-cut dark-comedy epilogues for all 4 endings
+// v2.2 3-cut dark-comedy epilogues for all 6 endings + Act 2 master
 export const ENDING_EPILOGUES = {
   returned: [
-    { beat: '01', title: '영수증 날인', text: '1,500냥을 세어 본 염라대왕이 떨떠름하게 귀환 도장을 쾅 찍었다.' },
+    { beat: '01', title: '영수증 날인', text: '2,400냥을 세어 본 염라대왕이 떨떠름하게 귀환 도장을 쾅 찍었다.' },
     { beat: '02', title: '응급실 기상', text: '눈을 떠 보니 링거를 꽂은 채였다. 의사는 "기적"이라 했고, 식탁 위 라면은 불어 있었다.' },
     { beat: '03', title: '수상한 쪽지', text: '퇴원 가방 안에서 붉은 인주 냄새가 나는 명함 한 장이 떨어졌다. [제49번 창구 · 경력직 상시채용].' },
   ],
+  reformer: [
+    { beat: '01', title: '내부 고발 채택', text: '이정직이 넘긴 조작 명부가 삼도천 광장 한복판에 걸리자 본청 간부들이 얼어붙었다.' },
+    { beat: '02', title: '명부 조작 폭로', text: '염라대왕이 직접 고개를 숙이며 착오 입사자 전원의 보석금을 돌려주라 선언했다.' },
+    { beat: '03', title: '새벽의 귀환', text: '이승 병원 창가에 앉아 저승일보 호외를 접었다. 1면 제목은 "신입 차사, 삼도천을 뒤집다".' },
+  ],
+  merciful: [
+    { beat: '01', title: '온정의 직인', text: '규정보다 사람의 사정을 먼저 본 도장 자국이 장부 한켠에 조용히 남았다.' },
+    { beat: '02', title: '이승의 기적', text: '다음 날 저승일보 귀퉁이에 작은 소식이 실렸다. 일곱 살 아이의 심장 수술이 무사히 끝났다고.' },
+    { beat: '03', title: '제49창구의 소문', text: '어디선가 그 창구엔 말없이 사람 편을 들어 주는 차사가 있었다는 이야기가 오래 떠돌았다.' },
+  ],
   permanent: [
-    { beat: '01', title: '보석금 정산 실패', text: '창구 앞에서 며칠을 버텼지만 통장엔 동전 몇 닢과 영수증만 남았다.' },
+    { beat: '01', title: '보석금 정산 실패', text: '열흘 동안 버텼지만 통장엔 동전 몇 닢과 영수증만 남았다.' },
     { beat: '02', title: '사원증 발급', text: '인사과 도깨비가 밝게 웃으며 목걸이를 걸어 줬다. "정규직 축하해요, 야근 수당은 없습니다!"' },
     { beat: '03', title: '내일도 출근', text: '4대보험 대신 4대지옥 할인이 붙었다. 책상 위 업경대가 왠지 손에 딱 맞는다.' },
   ],
@@ -528,10 +626,77 @@ export const ENDING_EPILOGUES = {
   ],
 };
 
+// v2.2 Moral dilemma special souls (Days 7 & 8 — kept outside SPECIAL_SOULS so codex stays 20)
+export const DILEMMA_FATHER = {
+  id: 'dilemma_surgery_father',
+  minDay: 7,
+  kind: 'forged',
+  isDilemma: true,
+  dilemmaId: 'father',
+  archetype: 'merchant',
+  robeCol: '#3d3935',
+  accentCol: '#9A6B2F',
+  name: '김성호',
+  age: 45,
+  region: '대전 유성',
+  sealCode: '4971',
+  deathDate: SURFACE_TODAY,
+  cause: '야간 덤프트럭 추돌 사고',
+  speech: '죄송합니다… 관인을 고친 건 사실입니다. 내일 딸아이 수술만 끝나면 지옥이든 어디든 가겠습니다.',
+  interrogate: {
+    question: '관인을 덧칠해 위조한 이유가 뭡니까?',
+    reply: '일곱 살 딸이 내일 아침 심장 수술을 받아요. 제가 여기서 지옥으로 가면… 보험금도 다 끊깁니다.',
+  },
+  phone: {
+    callee: '서울대병원 소아병동',
+    line: '김성호 씨 따님이 내일 오전 긴급 수술 예정입니다. 보호자 서명과 수술비가 아직 대기 중이에요.',
+  },
+  hiddenCrime: '딸 수술비 마련을 위한 관인 위조',
+  remainYears: 0,
+  sealForged: true,
+  heartBeat: false,
+  trueDate: '2026.12.20 (위조)',
+  mistakeNote: '딸 수술비 사연을 안고 온 가장 김성호를 엉뚱한 창구로 보냈습니다.',
+  revealTag: '도덕 딜레마 · 관인 위조 가장 (지옥행 또는 온정 환생)',
+};
+
+export const DILEMMA_WHISTLEBLOWER = {
+  id: 'dilemma_whistleblower',
+  minDay: 8,
+  kind: 'normal',
+  isDilemma: true,
+  dilemmaId: 'whistleblower',
+  archetype: 'scholar',
+  robeCol: '#2B3B45',
+  accentCol: '#2A6F68',
+  name: '이정직',
+  age: 56,
+  region: '수원 팔달',
+  sealCode: '4982',
+  deathDate: SURFACE_TODAY,
+  cause: '염라 본청 명부 조작 고발 후 급사',
+  speech: '차사님, 당신을 여기 끌어내린 명부 조작 원본이 제 품에 있습니다. 본청은 저를 지옥에 넣으라 명했지요.',
+  interrogate: {
+    question: '본청에서 당신을 급히 입막음하려는 진짜 이유가 뭡니까?',
+    reply: '산 사람 사망란을 비워 보석금을 뜯어낸 장부입니다. 저를 환생시켜 주시면 진실을 세상에 꺼내겠습니다.',
+  },
+  phone: {
+    callee: '염라국 감찰 제보선',
+    line: '이정직 전 서기가 제출한 조작 증거가 사실로 확인됐습니다. 본청 수뇌부가 그를 침묵시키려 하고 있어요.',
+  },
+  hiddenCrime: '',
+  remainYears: 0,
+  sealForged: false,
+  heartBeat: false,
+  trueDate: SURFACE_TODAY,
+  mistakeNote: '내부 고발자 이정직을 엉뚱한 창구로 보냈습니다.',
+  revealTag: '도덕 딜레마 · 내부 고발자 (보호 환생 시 개혁 분기)',
+};
+
 // Act 2 final boss (kept outside Act 1 SPECIAL_SOULS so Act 1 codex count stays 20)
 export const ACT2_FINAL_BOSS = {
   id: 'sp_blood_tyrant_true',
-  minDay: 7,
+  minDay: 10,
   kind: 'demon',
   archetype: 'officer',
   robeCol: '#591e1a',
@@ -555,7 +720,7 @@ export const ACT2_FINAL_BOSS = {
   },
   interrogate3: {
     question: '삼도천을 갈라놓던 마왕의 요기… 이제 가면이 다 녹아내렸군요!',
-    reply: '크하하! 좋다! 2,200냥을 건네든 내 심판을 견디든, 네놈이 진짜 대판관인지 증명해 봐라!',
+    reply: '크하하! 좋다! 3,400냥을 건네든 내 심판을 견디든, 네놈이 진짜 대판관인지 증명해 봐라!',
   },
   hiddenCrime: '염라 대행 사칭 · 삼도천 진체 강림 마왕',
   remainYears: 0,
@@ -877,7 +1042,7 @@ export const SPECIAL_SOULS = [
     revealTag: '심장 박동 감지! (수명 22년 남음)',
   },
   {
-    id: 'sp_blood_tyrant', minDay: 7, kind: 'demon', archetype: 'officer', robeCol: '#591e1a', accentCol: '#B8322A',
+    id: 'sp_blood_tyrant', minDay: 10, kind: 'demon', archetype: 'officer', robeCol: '#591e1a', accentCol: '#B8322A',
     name: '흑천마', age: 500, deathDate: SURFACE_TODAY, cause: '야간 산행 중 실족',
     isBoss: true, doubleForged: true, drainMult: 1.55,
     speech: '어리석은 신입 차사여… 나는 그저 평범한 등산객이다.',
@@ -1261,6 +1426,8 @@ function normalizeSoul(raw, seqId, day) {
     isSpecial: !!raw.isSpecial,
     isTutorial: !!raw.isTutorial,
     isBoss: !!raw.isBoss,
+    isDilemma: !!raw.isDilemma,
+    dilemmaId: raw.dilemmaId || null,
     lurkerDemon: isLurker,
     fakePulse: isFakePulse,
     residualEcho: isResidualEcho,
@@ -1720,16 +1887,108 @@ export function pickCrackdownRegion(queue = [], day = 1, seed = 49, mode = 'act1
   return region;
 }
 
-export function buildWantedPoster(queue = []) {
-  const s = queue.find((x) => x.wantedCulprit);
-  if (!s) return null;
-  return {
+export function buildWantedPosters(queue = []) {
+  return queue.filter((x) => x.wantedCulprit).map((s) => ({
     archetype: s.surface.archetype,
     alias: s.surface.name,
     feature: ARCHETYPE_FEATURES[s.surface.archetype] || '인상착의 미상',
     crime: s.truth.hiddenCrime || 'A급 탈옥 수배범',
     bounty: 35,
     refUid: s.uid,
+  }));
+}
+
+export function buildWantedPoster(queue = []) {
+  const posters = buildWantedPosters(queue);
+  return posters[0] || null;
+}
+
+export function buildMorningNewspaper(day = 2, summary = {}, mode = 'act1') {
+  const evs = Array.isArray(summary?.events) ? summary.events : [];
+  const wb = evs.find((e) => e.type === 'dilemma_whistleblower');
+  const fa = evs.find((e) => e.type === 'dilemma_father');
+  const missedWanted = evs.find((e) => e.type === 'missed_wanted');
+  const missedDemon = evs.find((e) => e.type === 'missed_demon');
+  const missedLiving = evs.find((e) => e.type === 'missed_living');
+  const caughtWanted = evs.filter((e) => e.type === 'caught_wanted');
+  const bribed = !!summary?.bribesToday;
+  const wrongCnt = Number(summary?.wrong || 0);
+  const okCnt = Number(summary?.correct || 0);
+
+  let banner = '제49창구 조간 호외';
+  let headline = '';
+  let lead = '';
+
+  if (wb?.detail === 'protected') {
+    banner = '긴급 특종';
+    headline = '내부 고발자 이정직 무사 환생… 본청 술렁';
+    lead = '제49번 창구가 본청의 입막음 지시를 거부하고 조작 장부 고발자를 보호했습니다. 염라 감찰국이 긴급 재조사에 착수했습니다.';
+  } else if (wb?.detail === 'silenced') {
+    banner = '본청 단신';
+    headline = '고발자 지옥행 확정… 명부 조작 의혹 덮이나';
+    lead = '본청 지시대로 이정직 전 서기가 지옥으로 이송됐습니다. 제49번 창구 계좌에 거액의 포상금이 입금됐다는 소문이 돕니다.';
+  } else if (fa?.detail === 'mercy') {
+    banner = '화제의 기사';
+    headline = '위조 가장 김성호 환생… 일곱 살 딸 수술 성공';
+    lead = '어린 딸의 수술비를 위해 관인에 손을 댔던 가장이 창구의 온정으로 돌아갔습니다. 이승 병원에선 기적이라는 말이 나옵니다.';
+  } else if (fa?.detail === 'strict') {
+    banner = '법집행 소식';
+    headline = '원칙주의 차사, 사연 있는 위조범도 법대로 지옥행';
+    lead = '김성호 씨가 관인 위조죄로 엄벌을 받았습니다. 법도는 지켜졌으나 병동 앞 유족들의 탄식이 깊습니다.';
+  } else if (missedWanted) {
+    banner = '치안 경보';
+    headline = `A급 탈옥수 ${missedWanted.name} 환생 구역 도주!`;
+    lead = `어제 제49번 창구를 빠져나간 수배범 ${missedWanted.name} 때문에 삼도천이 비상 걸렸습니다. 오늘은 전단 초상을 더 꼼꼼히 대조하세요.`;
+  } else if (missedDemon) {
+    banner = '사건 사고';
+    headline = `위장 악귀 ${missedDemon.name} 오판… 동네 소동`;
+    lead = `어제 잘못 통과한 악귀 ${missedDemon.name}이 환생 구역에서 난동을 부렸습니다. 신뢰 인장 관리에 각별히 유의하십시오.`;
+  } else if (missedLiving) {
+    banner = '이승 속보';
+    headline = `산 사람 ${missedLiving.name} 응급실 비상`;
+    lead = `아직 숨이 붙어 있던 ${missedLiving.name}이 송환되지 못해 병원이 발칵 뒤집혔습니다. 명부와 전화를 다시 확인하세요.`;
+  } else if (caughtWanted.length >= 2) {
+    banner = '일등 공신';
+    headline = `수배범 ${caughtWanted.length}명 일망타진… 창구 인기 폭등`;
+    lead = `완벽 위조범 ${caughtWanted.map((x) => x.name).join('·')}을(를) 단숨에 검거했습니다. 삼도천 치안국이 표창을 검토 중입니다.`;
+  } else if (caughtWanted.length === 1) {
+    banner = '검거 속보';
+    headline = `수배 탈옥수 ${caughtWanted[0].name} 전단 대조로 검거`;
+    lead = '명부까지 복제한 탈옥범이 제49번 창구의 매의 눈을 피하지 못했습니다. 검거 포상금이 장부에 반영됐습니다.';
+  } else if (bribed) {
+    banner = '감찰 동향';
+    headline = '창구 주변 두꺼운 노잣돈 봉투 목격담';
+    lead = '염라 감사반이 최근 봉투 거래가 늘어난 창구를 예의 주시하고 있습니다. 감사 적발 시 신뢰 인장이 깎입니다.';
+  } else if (wrongCnt === 0 && okCnt > 0) {
+    banner = '모범 창구';
+    headline = `${summary?.day || day - 1}일차 무오판 마감… 대기줄 호평`;
+    lead = `전원 정확한 교차 심판으로 ${okCnt}건을 깔끔히 처리했습니다. 보석금 완납을 향해 한 걸음 더 다가섰습니다.`;
+  } else {
+    headline = `${day}일차 창구 개시… ${mode === 'act2' ? '특별창구' : '제49창구'} 분주`;
+    lead = `어제 ${okCnt}건 정답, ${wrongCnt}건 오판을 기록했습니다. 누적된 염라 칙령을 다시 점검하고 업무를 시작하세요.`;
+  }
+
+  const subItems = [];
+  if (summary?.crackdownRegion) {
+    subItems.push(`오늘 단속 지역: [${summary.crackdownRegion}] 출신 방문자 전화 필수 (-30냥).`);
+  }
+  if ((summary?.wantedCount || 0) > 0) {
+    subItems.push(`오늘 A급 수배 전단 ${summary.wantedCount}장 발령 — [명부→수배 전단] 대조.`);
+  }
+  if (subItems.length < 2) {
+    subItems.push(`전일 실적: 정답 ${okCnt} / 오판 ${wrongCnt}.`);
+  }
+  if (subItems.length < 2) {
+    subItems.push(`최신 칙령은 상단 칙령 바를 눌러 언제든 확인할 수 있습니다.`);
+  }
+
+  return {
+    issueNo: Math.max(1, day - 1),
+    dateLabel: `${mode === 'act2' ? '2막 ' : ''}제${day}일차 조간`,
+    banner,
+    headline,
+    lead,
+    subItems: subItems.slice(0, 2),
   };
 }
 
@@ -1929,13 +2188,13 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
       queue.push(normalizeSoul({ ...shuffledSpecial[i], isSpecial: true }, `a2_d${day}_sp_${i}`, day));
     }
 
-    const targetLen = day === 7 ? cfg.quota - 1 : cfg.quota;
+    const targetLen = day === TOTAL_DAYS ? cfg.quota - 1 : cfg.quota;
     while (queue.length < targetLen) {
       const kind = pickKind(rng, cfg.weights);
       queue.push(makeProceduralSoul(rng, kind, Math.max(2, day), `a2_d${day}_p_${queue.length}`));
     }
 
-    const minDemons = Math.min(day >= 2 ? 4 : 3, Math.max(3, targetLen - 2));
+    const minDemons = Math.min(day >= 8 ? 5 : (day >= 2 ? 4 : 3), Math.max(3, targetLen - 2));
     let demonCount = queue.filter((s) => s.kind === 'demon').length;
     for (let i = 0; i < queue.length && demonCount < minDemons; i++) {
       if (!queue[i].isSpecial && (queue[i].kind === 'normal' || queue[i].kind === 'forged')) {
@@ -1965,15 +2224,16 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
       [queue[i], queue[j]] = [queue[j], queue[i]];
     }
 
-    // Act 2 mixes lurkerDemon, fakePulse, possessedLiving, wantedCulprit (Day 2+), doubleForged, wrongedSpirit, and rush timer from Day 1
+    // Act 2 mixes lurkerDemon, fakePulse, possessedLiving, wantedCulprit (Day 2+, 2x Day 8+), doubleForged, wrongedSpirit
     const demons = queue.filter((s) => s.kind === 'demon');
     if (demons[0]) applyLurkerTrait(demons[0]);
     if (demons[1]) applyFakePulseTrait(demons[1]);
     if (demons[2]) applyPossessedLivingTrait(demons[2], rng);
     if (day >= 2 && demons[3]) applyWantedCulpritTrait(demons[3], rng);
+    if (day >= 8 && demons[4]) applyWantedCulpritTrait(demons[4], rng);
     const dblCandidate = demons[0] && !demons[0].possessedLiving && !demons[0].wantedCulprit
       ? demons[0]
-      : demons.find((s) => !s.possessedLiving && !s.fakePulse);
+      : demons.find((s) => !s.possessedLiving && !s.fakePulse && !s.wantedCulprit);
     if (dblCandidate) {
       applyDoubleForgedTrait(dblCandidate, `2026.12.${10 + Math.min(9, day)} (2막 이중위조)`);
     }
@@ -1982,14 +2242,22 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
     if (a2Normal) applyWrongedSpiritTrait(a2Normal, rng);
 
     const fixedIndices = new Set();
-    if (day === 7) {
-      queue.push(normalizeSoul({ ...ACT2_FINAL_BOSS, isSpecial: true }, 'a2_d7_boss', 7));
+    if (day === TOTAL_DAYS) {
+      queue.push(normalizeSoul({ ...ACT2_FINAL_BOSS, isSpecial: true }, 'a2_d10_boss', TOTAL_DAYS));
       fixedIndices.add(queue.length - 1);
     }
 
     avoidAdjacentArchetypes(queue, rng, fixedIndices);
 
-    if (queue.length >= 3) {
+    if (day >= 9) {
+      let rAssigned = 0;
+      for (let i = 1; i < queue.length && rAssigned < 2; i++) {
+        if (!queue[i].isBoss) {
+          queue[i].rushTimerSec = 12;
+          rAssigned++;
+        }
+      }
+    } else if (queue.length >= 3) {
       const rIdx = Math.min(2, queue.length - 1);
       if (!queue[rIdx].isBoss) queue[rIdx].rushTimerSec = 14;
     }
@@ -2018,16 +2286,16 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
   }
 
   const usedSet = new Set(usedSpecialIds);
-  if (day === 7) usedSet.add('sp_blood_tyrant'); // Reserve boss for final slot on Day 7!
+  if (day === TOTAL_DAYS) usedSet.add('sp_blood_tyrant'); // Reserve boss for final slot on Day 10!
   const availSpecial = SPECIAL_SOULS.filter((x) => x.minDay <= day && !usedSet.has(x.id));
   const shuffledSpecial = [...availSpecial].sort(() => rng() - 0.5);
-  const maxSp = day === 7 ? 2 : (day <= 3 ? 2 : 3);
+  const maxSp = day === TOTAL_DAYS ? 2 : (day <= 3 ? 2 : 3);
   const spCount = Math.min(shuffledSpecial.length, maxSp);
   for (let i = 0; i < spCount; i++) {
     queue.push(normalizeSoul({ ...shuffledSpecial[i], isSpecial: true }, `d${day}_sp_${i}`, day));
   }
 
-  const targetLen = day === 7 ? cfg.quota - 1 : cfg.quota;
+  const targetLen = day === TOTAL_DAYS ? cfg.quota - 1 : cfg.quota;
   while (queue.length < targetLen) {
     const kind = pickKind(rng, cfg.weights);
     queue.push(makeProceduralSoul(rng, kind, day, `d${day}_p_${queue.length}`));
@@ -2052,8 +2320,8 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
     if (repIdx >= 0) queue[repIdx] = makeProceduralSoul(rng, 'normal', day, `d${day}_nm_${repIdx}`);
   }
 
-  // v2.0 Guarantee distinct demons every day: Day 2-3 >= 2, Day 4+ >= 3 (lurker + fakePulse + possessedLiving)
-  const minDemons = day >= 4 ? 3 : 2;
+  // v2.2 Guarantee distinct demons every day: Day 2-3 >= 2, Day 4-7 >= 3, Day 8+ >= 4 (for 2x wantedCulprit)
+  const minDemons = day >= 8 ? 4 : (day >= 4 ? 3 : 2);
   let demonCount = queue.filter((s) => s.kind === 'demon').length;
   const canReplace = (s) => {
     if (s.isSpecial || s.kind === 'demon') return false;
@@ -2109,14 +2377,23 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
     if (fakeTarget) applyFakePulseTrait(fakeTarget);
   }
   if (day >= 4) {
-    const wantTarget = queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon && !s.fakePulse && !s.doubleForged);
-    if (wantTarget) {
-      applyWantedCulpritTrait(wantTarget, rng);
-    } else {
-      const altIdx = queue.findIndex((s) => !s.isSpecial && s.kind === 'forged' && !(day === 4 && queue.filter((x) => x.kind === 'forged').length === 1));
-      if (altIdx >= 0) {
-        queue[altIdx] = makeProceduralSoul(rng, 'demon', day, `d${day}_wt_${altIdx}`);
-        applyWantedCulpritTrait(queue[altIdx], rng);
+    const wantedTargetCount = day >= 8 ? 2 : 1;
+    let curWanted = queue.filter((s) => s.wantedCulprit).length;
+    while (curWanted < wantedTargetCount) {
+      const wantTarget = queue.find((s) => s.kind === 'demon' && !s.isBoss && !s.lurkerDemon && !s.fakePulse && !s.wantedCulprit && !s.doubleForged);
+      if (wantTarget) {
+        applyWantedCulpritTrait(wantTarget, rng);
+        curWanted++;
+      } else {
+        const altIdx = queue.findIndex((s) => !s.isSpecial && !s.isDilemma && s.kind !== 'demon' && s.kind !== 'normal' && !(day === 4 && s.kind === 'forged' && queue.filter((x) => x.kind === 'forged').length === 1));
+        const fbIdx = altIdx >= 0 ? altIdx : queue.findIndex((s) => !s.isSpecial && !s.isDilemma && !s.wantedCulprit && !s.lurkerDemon && !s.fakePulse && !s.doubleForged && !(s.kind === 'normal' && queue.filter((x) => x.kind === 'normal').length <= 1));
+        if (fbIdx >= 0) {
+          queue[fbIdx] = makeProceduralSoul(rng, 'demon', day, `d${day}_wt_${fbIdx}_${curWanted}`);
+          applyWantedCulpritTrait(queue[fbIdx], rng);
+          curWanted++;
+        } else {
+          break;
+        }
       }
     }
   }
@@ -2141,11 +2418,27 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
   }
 
   const fixedIndices = new Set();
-  // Day 7: Final Boss 흑천마 guaranteed as the last customer of the week!
+  // v2.2 Day 7: Moral dilemma father (김성호) — law vs mercy
   if (day === 7) {
+    const fSlot = queue.findIndex((s) => !s.isSpecial && s.kind === 'forged');
+    const fb = fSlot >= 0 ? fSlot : queue.findIndex((s) => !s.isSpecial && s.kind !== 'demon' && s.kind !== 'normal');
+    const dSoul = normalizeSoul({ ...DILEMMA_FATHER, isSpecial: false }, 'd7_dilemma_father', 7);
+    if (fb >= 0) queue[fb] = dSoul;
+    else queue[Math.min(queue.length - 1, 2)] = dSoul;
+  }
+  // v2.2 Day 8: Moral dilemma whistleblower (이정직) — protect vs HQ silence
+  if (day === 8) {
+    const nSlot = queue.findIndex((s) => !s.isSpecial && s.kind === 'normal' && !s.wrongedSpirit);
+    const fb = nSlot >= 0 ? nSlot : queue.findIndex((s) => !s.isSpecial && s.kind === 'normal');
+    const wSoul = normalizeSoul({ ...DILEMMA_WHISTLEBLOWER, isSpecial: false }, 'd8_dilemma_wb', 8);
+    if (fb >= 0) queue[fb] = wSoul;
+    else queue[Math.min(queue.length - 1, 2)] = wSoul;
+  }
+  // Day 10: Final Boss 흑천마 guaranteed as the last customer of the 10-day campaign!
+  if (day === TOTAL_DAYS) {
     const boss = SPECIAL_SOULS.find((x) => x.id === 'sp_blood_tyrant');
     if (boss) {
-      queue.push(normalizeSoul({ ...boss, isSpecial: true, isBoss: true, doubleForged: true, drainMult: 1.55 }, 'd7_boss', 7));
+      queue.push(normalizeSoul({ ...boss, isSpecial: true, isBoss: true, doubleForged: true, drainMult: 1.55 }, 'd10_boss', TOTAL_DAYS));
       fixedIndices.add(queue.length - 1);
     }
   }
@@ -2153,22 +2446,30 @@ export function generateDayQueue(day, seed = 49, usedSpecialIds = [], mode = 'ac
   // v1.2 Chain Events 1 & 2 (previous-day choices ripple into later days!)
   if (storyFlags && day === 3 && storyFlags.bribeRefusedByPowerful && !storyFlags.chain1Done) {
     const cSoul = buildChainSoul('chain1_secretary', storyFlags, 3);
-    const slotIdx = queue.findIndex((s) => !s.isSpecial && (s.kind === 'forged' || s.kind === 'normal'));
-    const fbIdx = slotIdx >= 0 ? slotIdx : queue.findIndex((s) => !s.isSpecial);
+    const slotIdx = queue.findIndex((s) => !s.isSpecial && !s.isDilemma && (s.kind === 'forged' || s.kind === 'normal'));
+    const fbIdx = slotIdx >= 0 ? slotIdx : queue.findIndex((s) => !s.isSpecial && !s.isDilemma);
     if (cSoul && fbIdx >= 0) queue[fbIdx] = cSoul;
   }
   if (storyFlags && day === 5 && storyFlags.day2LivingOutcome && !storyFlags.chain2Done) {
     const cSoul = buildChainSoul('chain2_family', storyFlags, 5);
-    const slotIdx = queue.findIndex((s) => !s.isSpecial && s.kind === 'normal');
-    const fbIdx = slotIdx >= 0 ? slotIdx : queue.findIndex((s) => !s.isSpecial && !s.doubleForged && !s.lurkerDemon);
+    const slotIdx = queue.findIndex((s) => !s.isSpecial && !s.isDilemma && s.kind === 'normal');
+    const fbIdx = slotIdx >= 0 ? slotIdx : queue.findIndex((s) => !s.isSpecial && !s.isDilemma && !s.doubleForged && !s.lurkerDemon && !s.wantedCulprit);
     if (cSoul && fbIdx >= 0) queue[fbIdx] = cSoul;
   }
 
   // v0.6 Shuffle guard: prevent identical archetypes from appearing back-to-back on the same day
   avoidAdjacentArchetypes(queue, rng, fixedIndices);
 
-  // Day 3 / 6 / Endless (index 1): Urgent rush-timer customer (applied after shuffle guard)
-  if ((day === 3 || day === 6 || day >= 8) && queue.length >= 2) {
+  // Day 3 (16s), Day 6 (15s), Day 9-10 (2x 12s!), Endless (15s) urgent rush customers
+  if (day === 9 || day === TOTAL_DAYS) {
+    let rAssigned = 0;
+    for (let i = 1; i < queue.length && rAssigned < 2; i++) {
+      if (!queue[i].isBoss && !queue[i].isDilemma) {
+        queue[i].rushTimerSec = 12;
+        rAssigned++;
+      }
+    }
+  } else if ((day === 3 || day === 6 || day >= 11) && queue.length >= 2) {
     const rIdx = Math.min(1, queue.length - 1);
     queue[rIdx].rushTimerSec = day === 3 ? 16 : 15;
   }

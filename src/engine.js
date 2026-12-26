@@ -3,9 +3,9 @@
  * Zero DOM dependencies so Node tests can run thousands of cases cleanly.
  */
 
-import { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getDayConfig, getTodayDateKey, UPGRADES, VERDICTS, generateDayQueue, buildDayLedger, pickCrackdownRegion, buildWantedPoster, getActiveEdicts } from './data.js';
+import { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getDayConfig, getTodayDateKey, UPGRADES, VERDICTS, generateDayQueue, buildDayLedger, pickCrackdownRegion, buildWantedPoster, buildWantedPosters, buildMorningNewspaper, getActiveEdicts } from './data.js';
 
-export { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getTodayDateKey, getActiveEdicts };
+export { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getTodayDateKey, getActiveEdicts, buildMorningNewspaper };
 export const SAVE_KEY = 'desk49_save_v1';
 export const META_KEY = 'desk49_meta_v1';
 export const MAX_TRUST = 5;
@@ -28,7 +28,7 @@ export function getMetaBonuses(meta) {
   const endingsCount = Array.isArray(meta?.endingsSeen) ? meta.endingsSeen.length : 0;
   const endingsSeen = Array.isArray(meta?.endingsSeen) ? meta.endingsSeen : [];
   const act2Unlocked = !!(meta?.act2Unlocked || (meta?.runsCleared || 0) >= 1
-    || endingsSeen.some((e) => e === 'returned' || e === 'permanent' || e === 'corrupt'));
+    || endingsSeen.some((e) => e === 'returned' || e === 'reformer' || e === 'merciful' || e === 'permanent' || e === 'corrupt'));
   const act2Cleared = !!meta?.act2Cleared;
   const dailyRecords = (meta?.dailyRecords && typeof meta.dailyRecords === 'object' && !Array.isArray(meta.dailyRecords))
     ? meta.dailyRecords
@@ -91,7 +91,7 @@ export function syncMetaFromState(meta, state) {
     m.runsCleared = Math.max(m.runsCleared || 0, 1);
     m.act2Unlocked = true;
   }
-  if (m.endingsSeen.some((e) => e === 'returned' || e === 'permanent' || e === 'corrupt')) {
+  if (m.endingsSeen.some((e) => e === 'returned' || e === 'reformer' || e === 'merciful' || e === 'permanent' || e === 'corrupt')) {
     m.act2Unlocked = true;
   }
   if (runMode === 'act2' && state?.ending === 'act2_master' && state?.phase === 'ending') {
@@ -132,7 +132,7 @@ export function loadMeta() {
     const endingsSeen = Array.isArray(parsed?.endingsSeen) ? parsed.endingsSeen : [];
     const runsCleared = Number(parsed?.runsCleared || 0);
     const act2Unlocked = !!(parsed?.act2Unlocked || runsCleared >= 1
-      || endingsSeen.some((e) => e === 'returned' || e === 'permanent' || e === 'corrupt'));
+      || endingsSeen.some((e) => e === 'returned' || e === 'reformer' || e === 'merciful' || e === 'permanent' || e === 'corrupt'));
     return {
       discoveredIds: Array.isArray(parsed?.discoveredIds) ? parsed.discoveredIds : [],
       endingsSeen,
@@ -197,7 +197,10 @@ export function createInitialState(seed = Date.now() & 0xfffffff, meta = null, o
     dayLedger: [],
     crackdownRegion: null,
     wantedPoster: null,
+    wantedPosters: [],
     wantedChecked: false,
+    lastNewspaper: null,
+    dayEvents: [],
     edictPenalties: 0,
     storyFlags: {
       bribeRefusedByPowerful: false,
@@ -209,6 +212,8 @@ export function createInitialState(seed = Date.now() & 0xfffffff, meta = null, o
       day4ForgerOutcome: null,
       day4ForgerName: '',
       chain3Done: false,
+      dilemmaFather: null,
+      dilemmaWhistleblower: null,
     },
     metaBonuses,
     endlessUnlocked: false,
@@ -266,7 +271,7 @@ export function getMirrorSpiritStats(state) {
 
 export function getPayMultiplier(state) {
   const lv = state?.upgrades?.divine_ink || 0;
-  const base = [1.0, 1.2, 1.45, 1.7][lv] || 1.0;
+  const base = [1.0, 1.15, 1.30, 1.45][lv] || 1.0;
   return +(base + (state?.metaBonuses?.payBonus || 0)).toFixed(3);
 }
 
@@ -708,8 +713,20 @@ export function startDay(state, dayNum = state.day) {
   const q = generateDayQueue(state.day, seedOrKey, state.usedSpecialIds, state.mode || 'act1', state.storyFlags || null);
   state.crackdownRegion = pickCrackdownRegion(q, state.day, seedOrKey, state.mode || 'act1');
   state.dayLedger = buildDayLedger(q, state.day, seedOrKey, state.mode || 'act1');
-  state.wantedPoster = buildWantedPoster(q);
+  state.wantedPosters = buildWantedPosters(q);
+  state.wantedPoster = state.wantedPosters[0] || null;
   state.wantedChecked = false;
+  state.dayEvents = [];
+  if (state.lastNewspaper && state.day >= 2) {
+    state.lastNewspaper = {
+      ...state.lastNewspaper,
+      subItems: [
+        ...(state.crackdownRegion ? [`오늘 단속 지역: [${state.crackdownRegion}] 전화 필수 (-30냥).`] : []),
+        ...(state.wantedPosters.length > 0 ? [`오늘 A급 수배 전단 ${state.wantedPosters.length}장 발령 — [명부→수배 전단] 대조.`] : []),
+        ...(state.lastNewspaper.subItems || []),
+      ].slice(0, 2),
+    };
+  }
   state.queue = q;
   state.queueIdx = 0;
   if (state.mode === 'daily') state.dailyLog = [];
@@ -913,6 +930,32 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       expected,
       isBribeAudit: true,
     });
+  } else if (soul.dilemmaId === 'father' && verdictId === 'reincarnate') {
+    outcome = 'mercy';
+    correct = true;
+    payDelta = 15;
+    state.nyang += payDelta;
+    state.dayStats.payEarned += payDelta;
+    state.streak += 1;
+    state.bestStreak = Math.max(state.bestStreak, state.streak);
+    if (!state.storyFlags) state.storyFlags = {};
+    state.storyFlags.dilemmaFather = 'mercy';
+    if (!Array.isArray(state.dayEvents)) state.dayEvents = [];
+    state.dayEvents.push({ type: 'dilemma_father', name: soul.surface.name, detail: 'mercy' });
+    note = '온정 판결! 가장을 환생시켜 어린 딸 수술비 기적이 이어집니다 (+15냥)';
+  } else if (soul.dilemmaId === 'whistleblower' && verdictId === 'hell') {
+    outcome = 'hq_obey';
+    correct = true;
+    payDelta = 120;
+    state.nyang += payDelta;
+    state.dayStats.payEarned += payDelta;
+    state.streak += 1;
+    state.bestStreak = Math.max(state.bestStreak, state.streak);
+    if (!state.storyFlags) state.storyFlags = {};
+    state.storyFlags.dilemmaWhistleblower = 'silenced';
+    if (!Array.isArray(state.dayEvents)) state.dayEvents = [];
+    state.dayEvents.push({ type: 'dilemma_whistleblower', name: soul.surface.name, detail: 'silenced' });
+    note = '본청 지시 수용! 입막음 포상 +120냥 (개혁 엔딩 봉쇄)';
   } else if (isBribeAccepted && verdictId === 'hell' && expected === 'hell') {
     const clawback = Math.min(state.nyang, soul.bribe.amount);
     state.nyang -= clawback;
@@ -929,8 +972,8 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
   } else if (correct) {
     state.streak += 1;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
-    const streakBonus = Math.min(8, (state.streak - 1) * 2);
-    const baseRaw = (state.mode === 'act2' ? 30 : 26) + streakBonus;
+    const streakBonus = Math.min(6, Math.floor((state.streak - 1) * 1.5));
+    const baseRaw = (state.mode === 'act2' ? 22 : 18) + streakBonus;
     const scanMult = scanVerified ? 1.25 : 1.0;
     payDelta = Math.round(baseRaw * scanMult * mult);
     scanBonus = scanVerified ? Math.max(1, payDelta - Math.round(baseRaw * mult)) : 0;
@@ -996,6 +1039,22 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     } else if (soul.chainId === 'chain2_family' && state.storyFlags?.day2LivingOutcome === 'saved' && verdictId === 'reincarnate') {
       chainBonus = 35;
       state.dayStats.integrityEarned += chainBonus;
+    } else if (soul.dilemmaId === 'whistleblower' && verdictId === 'reincarnate') {
+      chainBonus = 40;
+      state.dayStats.integrityEarned += chainBonus;
+      if (!state.storyFlags) state.storyFlags = {};
+      state.storyFlags.dilemmaWhistleblower = 'protected';
+      if (!Array.isArray(state.dayEvents)) state.dayEvents = [];
+      state.dayEvents.push({ type: 'dilemma_whistleblower', name: soul.surface.name, detail: 'protected' });
+    } else if (soul.dilemmaId === 'father' && verdictId === 'hell') {
+      if (!state.storyFlags) state.storyFlags = {};
+      state.storyFlags.dilemmaFather = 'strict';
+      if (!Array.isArray(state.dayEvents)) state.dayEvents = [];
+      state.dayEvents.push({ type: 'dilemma_father', name: soul.surface.name, detail: 'strict' });
+    }
+    if (soul.wantedCulprit && verdictId === 'hell') {
+      if (!Array.isArray(state.dayEvents)) state.dayEvents = [];
+      state.dayEvents.push({ type: 'caught_wanted', name: soul.surface.name, detail: 'caught' });
     }
     if (soul.isBoss && verdictId === 'hell') {
       isBossDefeated = true;
@@ -1018,7 +1077,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     if (wantedBonus > 0) extras.push(`수배검거 +${wantedBonus}`);
     if (interrogateBonus > 0) extras.push(`정타추궁 +${interrogateBonus}`);
     if (doubleBonus > 0) extras.push(soul.isBoss ? `마왕 이중적발 +${doubleBonus}` : `이중적발 +${doubleBonus}`);
-    if (chainBonus > 0) extras.push(soul.chainId === 'chain2_family' ? `유가족 사례 +${chainBonus}` : `보복 저지 +${chainBonus}`);
+    if (chainBonus > 0) extras.push(soul.dilemmaId === 'whistleblower' ? `내부고발 보호 +${chainBonus}` : (soul.chainId === 'chain2_family' ? `유가족 사례 +${chainBonus}` : `보복 저지 +${chainBonus}`));
     const extraTag = extras.length ? ` (${extras.join(' · ')})` : '';
     note = soul.kind === 'living'
       ? `정답! 산 사람 무사 송환 (+${totalGain}냥)${extraTag}`
@@ -1045,6 +1104,10 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
       isBribeAudit: false,
     });
     if (state.mistakes.length > 16) state.mistakes.length = 16;
+    if (!Array.isArray(state.dayEvents)) state.dayEvents = [];
+    if (soul.wantedCulprit) state.dayEvents.push({ type: 'missed_wanted', name: soul.surface.name, detail: 'missed' });
+    else if (soul.kind === 'demon') state.dayEvents.push({ type: 'missed_demon', name: soul.surface.name, detail: 'missed' });
+    else if (soul.kind === 'living') state.dayEvents.push({ type: 'missed_living', name: soul.surface.name, detail: 'missed' });
     note = `오판! ${mistakeClue}`;
   }
 
@@ -1264,6 +1327,17 @@ export function finishDay(state, rollOverride = null) {
     return { auditCaught, auditTrustLost, auditMsg, ending: state.ending };
   }
 
+  state.lastNewspaper = buildMorningNewspaper(
+    state.day + 1,
+    {
+      day: state.day,
+      correct: state.dayStats.correct,
+      wrong: state.dayStats.wrong,
+      events: state.dayEvents || [],
+      bribesToday: state.dayStats.bribeEarned > 0,
+    },
+    state.mode || 'act1',
+  );
   state.phase = 'day_summary';
   if (typeof state.dayStats?.cleanDayBonus !== 'number') {
     state.dayStats.cleanDayBonus = 0;
@@ -1284,6 +1358,12 @@ export function computeEnding(state) {
     return 'permanent';
   }
   if (state.bribesAccepted >= 4 || (state.bribesAccepted >= 3 && state.nyang >= target)) return 'corrupt';
+  if (state.storyFlags?.dilemmaWhistleblower === 'protected' && state.bribesAccepted === 0 && state.nyang >= target && acc >= 0.80) {
+    return 'reformer';
+  }
+  if (state.storyFlags?.dilemmaFather === 'mercy' && state.bribesAccepted <= 1) {
+    return 'merciful';
+  }
   if (state.nyang >= target && acc >= 0.80 && state.bribesAccepted <= 1) return 'returned';
   return 'permanent';
 }
@@ -1295,8 +1375,24 @@ export function getEndingInfo(endingId) {
       grade: 'S+',
       badge: '2막 제패 · 삼도천 대판관',
       title: '염라 특별 창구 제패',
-      desc: '7일간의 염라 특별 창구와 흑천마 진체를 완파했습니다! 삼도천 대판관 칭호와 S+ 직인이 영구 기록됩니다.',
+      desc: '10일간의 염라 특별 창구와 흑천마 진체를 완파했습니다! 삼도천 대판관 칭호와 S+ 직인이 영구 기록됩니다.',
       col: '#B8322A',
+    },
+    reformer: {
+      id: 'reformer',
+      grade: 'S+',
+      badge: '명부 개혁 · 진엔딩',
+      title: '염라국 명부 대개혁',
+      desc: '내부 고발자 이정직을 지켜내고 청렴하게 2,400냥을 모아 조작된 저승 명부 시스템을 통째로 뒤집었습니다!',
+      col: '#2A6F68',
+    },
+    merciful: {
+      id: 'merciful',
+      grade: 'A+',
+      badge: '온정의 차사 · 특별 엔딩',
+      title: '인정 많은 저승차사',
+      desc: '법도보다 사람의 사정을 먼저 본 선택 끝에도 끝까지 파면되지 않고 열흘 근무를 마쳤습니다.',
+      col: '#9A6B2F',
     },
     daily_done: {
       id: 'daily_done',
@@ -1319,7 +1415,7 @@ export function getEndingInfo(endingId) {
       grade: 'S',
       badge: '보석금 완납 · 진엔딩',
       title: '이승 귀환 성공',
-      desc: '7일차 새벽이 밝기 전 1,500냥을 모두 모아 청렴한 심판으로 귀환 영수증에 도장을 받았습니다! 이제 무한 야근도 열립니다.',
+      desc: '10일차 새벽이 밝기 전 2,400냥을 모두 모아 청렴한 심판으로 귀환 영수증에 도장을 받았습니다! 이제 무한 야근도 열립니다.',
       col: '#2A6F68',
     },
     corrupt: {
@@ -1335,7 +1431,7 @@ export function getEndingInfo(endingId) {
       grade: 'A',
       badge: '만근 달성 · 정규직 귀속',
       title: '염라국 영구 정규직',
-      desc: '7일 근무는 무사히 마쳤지만 귀환 보석금을 채우지 못했거나 기준에 모자랐습니다. 내일부터 제49번 창구 정규직으로 정식 출근합니다.',
+      desc: '10일 근무는 무사히 마쳤지만 귀환 보석금을 채우지 못했거나 기준에 모자랐습니다. 내일부터 제49번 창구 정규직으로 정식 출근합니다.',
       col: '#6E5A44',
     },
   };
@@ -1364,12 +1460,13 @@ export function enterEndlessMode(state) {
   state.endlessMode = true;
   state.ending = null;
   if (state.trust <= 0) state.trust = 3;
-  startDay(state, Math.max(8, state.day + 1));
+  startDay(state, Math.max(TOTAL_DAYS + 1, state.day + 1));
 }
 
 export function getRunGrade(state) {
   const endingId = state?.ending || ((state?.trust || 0) <= 0 ? 'fired' : 'permanent');
-  if (endingId === 'act2_master') return 'S+';
+  if (endingId === 'act2_master' || endingId === 'reformer') return 'S+';
+  if (endingId === 'merciful') return 'A+';
   if (endingId === 'daily_done') return 'D';
   if (endingId === 'fired') return 'F';
   if (endingId === 'corrupt') return 'B';
@@ -1483,6 +1580,9 @@ export function loadGame() {
     if (!Array.isArray(parsed.dayLedger)) parsed.dayLedger = [];
     if (parsed.crackdownRegion === undefined) parsed.crackdownRegion = null;
     if (parsed.wantedPoster === undefined) parsed.wantedPoster = null;
+    if (!Array.isArray(parsed.wantedPosters)) parsed.wantedPosters = parsed.wantedPoster ? [parsed.wantedPoster] : [];
+    if (parsed.lastNewspaper === undefined) parsed.lastNewspaper = null;
+    if (!Array.isArray(parsed.dayEvents)) parsed.dayEvents = [];
     if (typeof parsed.wantedChecked !== 'boolean') parsed.wantedChecked = false;
     if (typeof parsed.edictPenalties !== 'number') parsed.edictPenalties = 0;
     if (typeof parsed.inspectorDone !== 'boolean') parsed.inspectorDone = false;

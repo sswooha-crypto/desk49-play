@@ -112,9 +112,13 @@ export function generateReportCardDataUrl(state, isMidPreview = false) {
     ? '중간 근무 평가서'
     : (isAct2Master
       ? '염라 특별 창구 · 2막 제패'
-      : (isDaily
-        ? `오늘의 창구 기록서 (${state.dateKey || ''})`
-        : (endInfo.id === 'fired' ? '오판 시말서 · 파면장' : '염라국 귀환 정산서')));
+      : (endInfo.id === 'reformer'
+        ? '염라국 명부 대개혁서'
+        : (endInfo.id === 'merciful'
+          ? '온정의 차사 근무 평가서'
+          : (isDaily
+            ? `오늘의 창구 기록서 (${state.dateKey || ''})`
+            : (endInfo.id === 'fired' ? '오판 시말서 · 파면장' : '염라국 귀환 정산서')))));
   ctx.fillText(headerTitle, W / 2, 152);
 
   ctx.strokeStyle = PALETTE.ink;

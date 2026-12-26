@@ -4,7 +4,7 @@
  * Day 7 Boss 흑천마 (2-stage interrogation + boss SFX + receipt stamp), 3-cut ending epilogues.
  */
 
-import { ACT2_BAIL_TARGET, BAIL_TARGET, CODEX_REWARDS, ENDING_EPILOGUES, getDayConfig, getTodayDateKey, SPECIAL_SOULS, UPGRADES } from './data.js';
+import { ACT2_BAIL_TARGET, BAIL_TARGET, CODEX_REWARDS, ENDING_EPILOGUES, getDayConfig, getTodayDateKey, SPECIAL_SOULS, TOTAL_DAYS, UPGRADES } from './data.js';
 import {
   createInitialState, startDay, getCurrentSoul, recordMirrorScan, advanceLurkerFocus, decideBribe,
   submitVerdict, buyUpgrade, enterEndlessMode, getMirrorRadius, getMirrorSpiritStats,
@@ -204,7 +204,7 @@ function pulseInkpad() {
 }
 
 function anyOverlayOpen() {
-  return ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts'].some((id) => $(id).classList.contains('open'));
+  return ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts', 'ovNewspaper'].some((id) => $(id).classList.contains('open'));
 }
 
 function updateSpiritHud() {
@@ -237,7 +237,7 @@ function refreshTitleButtons() {
     act2Btn.disabled = !mb.act2Unlocked;
     act2Sub.textContent = mb.act2Cleared
       ? 'S+ 제패 · 삼도천 대판관'
-      : (mb.act2Unlocked ? '목표 2,200냥 · 하드' : '1막 완주 후 해금');
+      : (mb.act2Unlocked ? '목표 3,400냥 · 하드' : '1막 완주 후 해금');
   }
   const todayKey = getTodayDateKey();
   const dailySub = $('dailyBestTxt');
@@ -363,15 +363,36 @@ function updateHud() {
 }
 
 function openOverlay(id) {
-  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts'].forEach((k) => {
+  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts', 'ovNewspaper'].forEach((k) => {
     $(k).classList.toggle('open', k === id);
   });
 }
 
 function closeOverlays() {
-  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts'].forEach((k) => {
+  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts', 'ovNewspaper'].forEach((k) => {
     $(k).classList.remove('open');
   });
+}
+
+function openNewspaperModal() {
+  const np = S.lastNewspaper;
+  if (!np) return false;
+  hideDayBriefing();
+  hidePhoneSlip();
+  hideInterrogatePop();
+  audio.unlock();
+  audio.ledgerFlip();
+  $('newsMeta').textContent = `제${np.issueNo}호 · ${np.dateLabel}`;
+  $('newsBanner').textContent = np.banner;
+  $('newsHeadline').textContent = np.headline;
+  $('newsLead').textContent = np.lead;
+  const subsEl = $('newsSubs');
+  subsEl.replaceChildren();
+  for (const sTxt of (np.subItems || [])) {
+    subsEl.appendChild(makeEl('div', 'news-sub-row', sTxt));
+  }
+  openOverlay('ovNewspaper');
+  return true;
 }
 
 function hidePhoneSlip() {
@@ -390,14 +411,16 @@ function openEdictsModal() {
   audio.unlock();
   audio.ledgerFlip();
   const mode = S.mode || 'act1';
-  const edicts = getActiveEdicts(S.day, mode, S.crackdownRegion, S.wantedPoster);
+  const edicts = getActiveEdicts(S.day, mode, S.crackdownRegion, S.wantedPosters?.length ? S.wantedPosters : S.wantedPoster);
   const chipsEl = $('edictSummaryChips');
   chipsEl.replaceChildren();
   if (S.crackdownRegion) {
     chipsEl.appendChild(makeEl('div', 'edict-chip', `특별 단속 지역: [${S.crackdownRegion}] — 이승전화 필수 (미확인 -30냥)`));
   }
-  if (S.wantedPoster) {
-    chipsEl.appendChild(makeEl('div', 'edict-chip jade', `수배 전단 발령: ${S.wantedPoster.alias} (${S.wantedPoster.feature}) — 검거 +35냥`));
+  const wpList = Array.isArray(S.wantedPosters) && S.wantedPosters.length ? S.wantedPosters : (S.wantedPoster ? [S.wantedPoster] : []);
+  if (wpList.length > 0) {
+    const names = wpList.map((wp) => `${wp.alias}(${wp.feature})`).join(' · ');
+    chipsEl.appendChild(makeEl('div', 'edict-chip jade', `수배 전단 ${wpList.length}장 발령: ${names} — 검거 +35냥`));
   }
   const listEl = $('edictList');
   listEl.replaceChildren();
@@ -417,43 +440,51 @@ function renderWantedPane() {
   const pane = $('wantedPane');
   if (!pane) return;
   pane.replaceChildren();
-  const wp = S.wantedPoster;
-  if (!wp) {
+  const posters = Array.isArray(S.wantedPosters) && S.wantedPosters.length
+    ? S.wantedPosters
+    : (S.wantedPoster ? [S.wantedPoster] : []);
+  if (!posters.length) {
     pane.appendChild(makeEl('div', 'setting-desc', '오늘 발령된 A급 수배 전단이 없습니다. (1막 4일차+ · 2막 · 오늘의 창구에서 발령)'));
     return;
   }
-  const card = makeEl('div', 'wanted-card');
-  const hdr = makeEl('div', 'wanted-hdr');
-  hdr.appendChild(makeEl('span', 'wanted-stamp', '긴급 수배 전단'));
-  hdr.appendChild(makeEl('span', 'wanted-bounty', `검거 +${wp.bounty}냥`));
-  card.appendChild(hdr);
+  const scrollWrap = makeEl('div', 'wanted-scroll');
+  posters.forEach((wp, idx) => {
+    const card = makeEl('div', 'wanted-card');
+    const hdr = makeEl('div', 'wanted-hdr');
+    hdr.appendChild(makeEl('span', 'wanted-stamp', posters.length >= 2 ? `긴급 수배 ${idx + 1}/${posters.length}` : '긴급 수배 전단'));
+    hdr.appendChild(makeEl('span', 'wanted-bounty', `검거 +${wp.bounty}냥`));
+    card.appendChild(hdr);
 
-  const body = makeEl('div', 'wanted-body');
-  const img = makeEl('img', 'wanted-portrait');
-  img.src = `./assets/char_${wp.archetype}_surface.webp`;
-  img.alt = `수배범 ${wp.alias}`;
-  body.appendChild(img);
+    const body = makeEl('div', 'wanted-body');
+    const img = makeEl('img', 'wanted-portrait');
+    img.src = `./assets/char_${wp.archetype}_surface.webp`;
+    img.alt = `수배범 ${wp.alias}`;
+    body.appendChild(img);
 
-  const meta = makeEl('div', 'wanted-meta');
-  const rowName = makeEl('div', '');
-  rowName.appendChild(makeEl('b', '', '가명'));
-  rowName.appendChild(document.createTextNode(wp.alias));
-  meta.appendChild(rowName);
+    const meta = makeEl('div', 'wanted-meta');
+    const rowName = makeEl('div', '');
+    rowName.appendChild(makeEl('b', '', '가명'));
+    rowName.appendChild(document.createTextNode(wp.alias));
+    meta.appendChild(rowName);
 
-  const rowFeat = makeEl('div', '');
-  rowFeat.appendChild(makeEl('b', '', '특징'));
-  rowFeat.appendChild(document.createTextNode(wp.feature));
-  meta.appendChild(rowFeat);
+    const rowFeat = makeEl('div', '');
+    rowFeat.appendChild(makeEl('b', '', '특징'));
+    rowFeat.appendChild(document.createTextNode(wp.feature));
+    meta.appendChild(rowFeat);
 
-  const rowCrime = makeEl('div', '');
-  rowCrime.appendChild(makeEl('b', '', '죄목'));
-  rowCrime.appendChild(document.createTextNode(wp.crime));
-  meta.appendChild(rowCrime);
-  body.appendChild(meta);
-  card.appendChild(body);
+    const rowCrime = makeEl('div', '');
+    rowCrime.appendChild(makeEl('b', '', '죄목'));
+    rowCrime.appendChild(document.createTextNode(wp.crime));
+    meta.appendChild(rowCrime);
+    body.appendChild(meta);
+    card.appendChild(body);
 
-  card.appendChild(makeEl('div', 'setting-desc', '명부·관인·심박이 모두 완벽해도 위 초상과 특징이 창구 앞 손님과 같으면 지옥행 도장을 찍으세요.'));
-  pane.appendChild(card);
+    if (idx === posters.length - 1) {
+      card.appendChild(makeEl('div', 'setting-desc', '명부·관인·심박이 모두 완벽해도 위 초상과 특징이 창구 앞 손님과 같으면 지옥행 도장을 찍으세요.'));
+    }
+    scrollWrap.appendChild(card);
+  });
+  pane.appendChild(scrollWrap);
 }
 
 function switchLedgerTab(tabName) {
@@ -669,10 +700,10 @@ function renderSummary() {
   const ds = S.dayStats;
   const bp = getBailProgress(S);
   const isAct2 = S.mode === 'act2';
-  const nextDaysLeft = Math.max(0, 7 - S.day);
+  const nextDaysLeft = Math.max(0, TOTAL_DAYS - S.day);
 
   $('sumTitle').textContent = `${isAct2 ? '2막 ' : ''}${S.day}일차 마감 정산`;
-  $('sumDaysLeft').textContent = S.day < 7 ? `귀환 마감 D-${nextDaysLeft}` : '최종 평가';
+  $('sumDaysLeft').textContent = S.day < TOTAL_DAYS ? `귀환 마감 D-${nextDaysLeft}` : '최종 평가';
   $('sumBailText').textContent = bp.met
     ? `${S.nyang.toLocaleString()} / ${bp.target.toLocaleString()}냥 (달성!)`
     : `${S.nyang.toLocaleString()} / ${bp.target.toLocaleString()}냥 (${bp.remaining.toLocaleString()}냥 남음)`;
@@ -739,7 +770,7 @@ function renderSummary() {
     row.appendChild(btn);
     upList.appendChild(row);
   }
-  $('btnNextDay').textContent = S.day === 7 ? '최종 평가 확인' : `${S.day + 1}일차 출근`;
+  $('btnNextDay').textContent = S.day === TOTAL_DAYS ? '최종 평가 확인' : `${S.day + 1}일차 출근`;
   openOverlay('ovSummary');
 }
 
@@ -813,7 +844,7 @@ function renderCodex() {
   const metaEl = $('codexMeta');
   metaEl.replaceChildren();
   const hdr = makeEl('div', 'meta-hdr');
-  hdr.appendChild(makeEl('span', '', `도감 ${mb.discoveredCount}/20 · 엔딩 ${mb.endingsCount}/4`));
+  hdr.appendChild(makeEl('span', '', `도감 ${mb.discoveredCount}/20 · 엔딩 ${mb.endingsCount}/6`));
   const titleSpan = makeEl('span', '', `칭호: ${mb.title}`);
   titleSpan.style.color = 'var(--jade)';
   titleSpan.style.fontFamily = 'var(--font-serif)';
@@ -1076,6 +1107,17 @@ $('btnNextDay').onclick = () => {
   audio.unlock();
   startDay(S, S.day + 1);
   saveGame(S);
+  updateHud();
+  if (S.lastNewspaper && openNewspaperModal()) {
+    return;
+  }
+  closeOverlays();
+  showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 4000);
+  loadCurrentSoulToCanvas();
+  updateHud();
+};
+
+$('btnCloseNews').onclick = () => {
   closeOverlays();
   showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 4000);
   loadCurrentSoulToCanvas();
@@ -1331,7 +1373,10 @@ window.addEventListener('keydown', (ev) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
   if (ev.key === 'Escape') {
-    if ($('ovEdicts').classList.contains('open')) {
+    if ($('ovNewspaper').classList.contains('open')) {
+      $('btnCloseNews').click();
+      ev.preventDefault();
+    } else if ($('ovEdicts').classList.contains('open')) {
       $('ovEdicts').classList.remove('open');
       ev.preventDefault();
     } else if ($('ovLedger').classList.contains('open')) {
@@ -1453,6 +1498,19 @@ window.__desk49 = {
   interrogate: toggleInterrogatePop,
   interrogateWith: (evType) => handleInterrogate(evType),
   openEdicts: openEdictsModal,
+  openNewspaper: openNewspaperModal,
+  jumpToDilemma: (which = 'father') => {
+    const targetDay = which === 'whistleblower' ? 8 : 7;
+    startRun({ mode: 'act1', skipInitialLoad: true });
+    startDay(S, targetDay);
+    const idx = S.queue.findIndex((x) => x.dilemmaId === which);
+    S.queueIdx = idx >= 0 ? idx : 0;
+    hideDayBriefing();
+    closeOverlays();
+    renderer.resize();
+    loadCurrentSoulToCanvas({ skipInspector: true });
+    updateHud();
+  },
   openWanted: () => openLedgerModal('wanted'),
   getActiveEdicts: () => getActiveEdicts(S.day, S.mode || 'act1', S.crackdownRegion, S.wantedPoster),
   openLedger: () => openLedgerModal('ledger'),
