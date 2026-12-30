@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#3B2E23" />
+  <meta name="description" content="1인 인디 게임 개발실 카네발(Kanebal). 짧고 기억에 남는 게임을 계속 만듭니다. 《저승창구 49번》 무료 체험 및 신작 라인업." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="카네발 (Kanebal)" />
+  <meta property="og:title" content="카네발 (Kanebal) — 1인 인디 게임 개발실" />
+  <meta property="og:description" content="저승창구 49번 무료 체험(한/영/일) · 깡강화 · 계속 나오는 신작 인디 게임 허브." />
+  <meta property="og:image" content="https://sswooha-crypto.github.io/desk49-play/assets/og_card.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <title>카네발 (Kanebal) — 인디 게임 허브</title>
+  <style>
+    :root {
+      --hanji: #efe5ce;
+      --hanji-shade: #dfcfaf;
+      --hanji-light: #f8f2e4;
+      --ink: #1c1a18;
+      --desk: #3b2e23;
+      --wood: #6e5a44;
+      --seal-red: #b8322a;
+      --jade: #2a6f68;
+      --brass: #9a6b2f;
+      --mist: #2b3b45;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      --font-serif: "AppleMyungjo", "Batang", "Noto Serif KR", Georgia, serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      padding: max(22px, env(safe-area-inset-top)) 14px max(34px, env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, #223038 0%, var(--mist) 55%, #231c16 100%);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      word-break: keep-all;
+      overflow-x: hidden;
+    }
+
+    .wrap {
+      max-width: 600px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sheet {
+      background: linear-gradient(180deg, var(--hanji-light) 0%, var(--hanji) 100%);
+      border: 2.5px solid var(--ink);
+      border-radius: 8px;
+      padding: 20px 18px;
+      box-shadow: 0 7px 0 var(--desk), 0 18px 34px rgba(28, 26, 24, 0.42);
+    }
+
+    .hero {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .paw-badge {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      background: var(--desk);
+      border: 3px solid var(--ink);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 0 var(--brass);
+    }
+
+    h1 {
+      margin: 2px 0 0;
+      font-family: var(--font-serif);
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: 1px;
+    }
+
+    .sub {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--desk);
+      max-width: 420px;
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--seal-red);
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .game-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .game-card {
+      background: var(--hanji-light);
+      border: 2px solid var(--ink);
+      border-radius: 6px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .game-card.live {
+      border-left: 6px solid var(--seal-red);
+    }
+
+    .game-card.wip {
+      border-left: 6px solid var(--brass);
+      background: var(--hanji);
+    }
+
+    .game-card.next {
+      border-style: dashed;
+      border-color: var(--wood);
+      background: rgba(239, 229, 206, 0.65);
+    }
+
+    .game-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .game-name {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .status-pill {
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 10.5px;
+      font-weight: 900;
+      color: var(--hanji-light);
+      border: 1.5px solid var(--ink);
+    }
+
+    .status-pill.live { background: var(--seal-red); }
+    .status-pill.wip { background: var(--brass); }
+    .status-pill.next { background: var(--wood); }
+
+    .game-desc {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--desk);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 13px;
+      min-height: 40px;
+      border-radius: 4px;
+      border: 2px solid var(--ink);
+      font-size: 12.5px;
+      font-weight: 900;
+      text-decoration: none;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--desk);
+      transition: transform 0.08s ease;
+    }
+
+    .btn:active { transform: translateY(1.5px); box-shadow: 0 1px 0 var(--desk); }
+    .btn.primary { background: var(--seal-red); color: var(--hanji-light); flex: 1 1 170px; }
+    .btn.jade { background: var(--jade); color: var(--hanji-light); }
+    .btn.paper { background: var(--hanji-shade); color: var(--ink); }
+
+    .channel-note {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--wood);
+      margin: 0;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--hanji-shade);
+      padding-top: 4px;
+    }
+
+    .footer a { color: var(--hanji-light); font-weight: 700; }
+
+    @media (max-width: 480px) {
+      .btn-row { flex-direction: column; }
+      .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="sheet hero">
+      <div class="paw-badge" aria-hidden="true">
+        <svg width="40" height="40" viewBox="0 0 64 64" fill="none">
+          <circle cx="17" cy="24" r="6.5" fill="#EFE5CE" />
+          <circle cx="28" cy="14" r="6.5" fill="#EFE5CE" />
+          <circle cx="42" cy="16" r="6.5" fill="#EFE5CE" />
+          <circle cx="50" cy="28" r="6" fill="#EFE5CE" />
+          <path d="M18 42c0-9 7-15 15-15s15 6 15 15c0 8-6 12-15 12s-15-4-15-12Z" fill="#B8322A" stroke="#EFE5CE" stroke-width="2.5" />
+        </svg>
+      </div>
+      <h1>카네발 <span style="font-size:18px;color:var(--wood);">Kanebal</span></h1>
+      <p class="sub">강아지 <strong>발</strong>로 만드는 1인 인디 게임 개발실.<br />짧고 맵고 기억에 남는 게임을 계속 만듭니다.</p>
+    </section>
+
+    <section class="sheet">
+      <h2 class="section-title">
+        <span>게임 라인업</span>
+        <span style="font-size:11px;color:var(--wood);font-family:var(--font-sans);">1인 개발 · 계속 업데이트</span>
+      </h2>
+      <div class="game-list">
+        <article class="game-card live">
+          <div class="game-top">
+            <span class="game-name">저승창구 49번 (Window 49)</span>
+            <span class="status-pill live">무료 데모 공개</span>
+          </div>
+          <p class="game-desc">괴물 얼굴 = 지옥행? 정상 심박 75 BPM = 이승? 업경대·명부·이승전화로 교차 추리하는 한국형 서류 스릴러. 1~3일차 + 오늘 시드 7명 무료 (강제 광고 0%).</p>
+          <div class="btn-row">
+            <a class="btn primary" href="./">한국어 무료 체험하기</a>
+            <a class="btn jade" href="./?lang=en">EN Demo</a>
+            <a class="btn jade" href="./?lang=ja">日本語体験</a>
+            <a class="btn paper" href="./promo.html">정식판 안내</a>
+          </div>
+        </article>
+
+        <article class="game-card wip">
+          <div class="game-top">
+            <span class="game-name">깡강화</span>
+            <span class="status-pill wip">개발 · 홍보 중</span>
+          </div>
+          <p class="game-desc">카네발 스튜디오의 또 다른 대표 라인업. 플레이 링크·신규 소식은 같은 카네발 공식 채널에서 함께 공개됩니다.</p>
+        </article>
+
+        <article class="game-card next">
+          <div class="game-top">
+            <span class="game-name">신작 #3</span>
+            <span class="status-pill next">기획 대기</span>
+          </div>
+          <p class="game-desc">다음 작품도 이 허브와 카네발 단일 채널에서 바로 공개됩니다. 팔로우 한 번으로 모든 신작을 가장 먼저 만나 보세요.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="sheet">
+      <h2 class="section-title">
+        <span>공식 채널 안내</span>
+        <span style="font-size:11px;color:var(--wood);font-family:var(--font-sans);">단일 브랜드 통합</span>
+      </h2>
+      <p class="channel-note">
+        YouTube Shorts · Instagram · Threads · X · Google Play 개발자명은 모두 <strong>카네발 (Kanebal)</strong> 하나로 운영합니다.
+        재생목록·하이라이트에서 각 게임 소식을 골라 볼 수 있습니다.
+      </p>
+    </section>
+
+    <footer class="footer">
+      © 2026 카네발 (Kanebal) · <a href="./privacy.html">개인정보처리방침</a>
+    </footer>
+  </main>
+</body>
+</html>
