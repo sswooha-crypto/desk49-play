@@ -23,7 +23,10 @@ import {
   isPreorderChecked, markPreorderChecked, purchaseFullUnlock,
   trackFunnelEvent, getFunnelSnapshot,
 } from './monetization.js';
-import { getLang, setLang, t as i18nT, applyDomTranslations } from './i18n.js';
+import {
+  getLang, setLang, t as i18nT, applyDomTranslations,
+  localizeSoul, localizeEdict, localizeDayCfg, localizeRegion, localizeStatus, localizeShareText, localizeFallbackName,
+} from './i18n.js';
 
 const audio = new DeskAudio();
 const canvas = document.getElementById('deskCanvas');
@@ -239,14 +242,14 @@ function updateSpiritHud() {
   fill.classList.toggle('low', !renderer.fogged && !exhausted && r < 0.35);
   lbl.classList.toggle('fogged', renderer.fogged || exhausted);
   if (exhausted) {
-    lbl.textContent = '소진';
+    lbl.textContent = getLang() === 'en' ? 'EMPTY' : (getLang() === 'ja' ? '枯渇' : '소진');
   } else if (renderer.fogged) {
-    lbl.textContent = '김서림';
+    lbl.textContent = getLang() === 'en' ? 'FOG' : (getLang() === 'ja' ? '曇り' : '김서림');
   } else if (renderer.spiritLimited) {
     const resPct = Math.round(renderer.getSpiritReserveRatio() * 100);
-    lbl.textContent = resPct > 0 ? `영력 ${resPct}%` : '예비0';
+    lbl.textContent = resPct > 0 ? `${i18nT('spiritLabel')} ${resPct}%` : (getLang() === 'en' ? 'RES 0' : '예비0');
   } else {
-    lbl.textContent = '영력';
+    lbl.textContent = i18nT('spiritLabel');
   }
 }
 
@@ -275,14 +278,17 @@ function syncPcSideDesk() {
   const lgList = $('pcLedgerList');
   if (!edList || !lgList) return;
   const mode = S.mode || 'act1';
-  const cfg = getDayConfig(S.day, mode);
+  const lang = getLang();
+  const cfg = localizeDayCfg(getDayConfig(S.day, mode));
   if ($('pcDayChip')) {
-    $('pcDayChip').textContent = mode === 'daily' ? '오늘' : (cfg.isEndless ? `야근 ${S.day}일` : `D-${cfg.daysLeft}`);
+    $('pcDayChip').textContent = mode === 'daily'
+      ? (lang === 'en' ? 'TODAY' : (lang === 'ja' ? '今日' : '오늘'))
+      : (cfg.isEndless ? `D+${S.day}` : `D-${cfg.daysLeft}`);
   }
   const wpList = Array.isArray(S.wantedPosters) && S.wantedPosters.length
     ? S.wantedPosters
     : (S.wantedPoster ? [S.wantedPoster] : []);
-  const edicts = getActiveEdicts(S.day, mode, S.crackdownRegion, wpList);
+  const edicts = getActiveEdicts(S.day, mode, S.crackdownRegion, wpList).map(localizeEdict);
   edList.replaceChildren();
   for (const e of edicts) {
     const card = makeEl('div', `pc-card${e.isNew ? ' is-new' : ''}`);
@@ -293,7 +299,7 @@ function syncPcSideDesk() {
     edList.appendChild(card);
   }
   const ledger = Array.isArray(S.dayLedger) ? S.dayLedger : [];
-  if ($('pcLedgerCount')) $('pcLedgerCount').textContent = `${ledger.length}명`;
+  if ($('pcLedgerCount')) $('pcLedgerCount').textContent = lang === 'en' ? `${ledger.length}` : `${ledger.length}${lang === 'ja' ? '名' : '명'}`;
   lgList.replaceChildren();
   if (!ledger.length) {
     lgList.appendChild(makeEl('div', 'pc-card', i18nT('pcEmptyLedger')));
@@ -301,10 +307,12 @@ function syncPcSideDesk() {
     for (const row of ledger) {
       const card = makeEl('div', 'pc-card');
       const top = makeEl('div', 'pc-card-top');
-      top.appendChild(makeEl('span', '', `${row.name} (${row.age})`));
+      const matchSoul = (S.queue || []).find((q) => q.surface?.sealCode === row.sealCode || q.surface?.name === row.name);
+      const trRow = matchSoul ? localizeSoul(matchSoul) : null;
+      top.appendChild(makeEl('span', '', `${trRow?.name || localizeFallbackName(row.name, row.sealCode)} (${row.age})`));
       top.appendChild(makeEl('span', 'ledger-code', `#${row.sealCode}`));
       card.appendChild(top);
-      card.appendChild(makeEl('div', '', `${row.region} · ${row.statusNote}`));
+      card.appendChild(makeEl('div', '', `${localizeRegion(row.region)} · ${localizeStatus(row.statusNote)}`));
       lgList.appendChild(card);
     }
   }
@@ -342,7 +350,8 @@ function syncPcSideDesk() {
 
 function updateHud() {
   const mode = S.mode || 'act1';
-  const cfg = getDayConfig(S.day, mode);
+  const langNow = getLang();
+  const cfg = localizeDayCfg(getDayConfig(S.day, mode));
   const bp = getBailProgress(S);
   const soul = getCurrentSoul(S);
   const idx = Math.min(S.queue.length, S.queueIdx + (soul ? 1 : 0));
@@ -351,15 +360,15 @@ function updateHud() {
   dayEl.classList.toggle('act2', mode === 'act2');
   dayEl.classList.toggle('daily', mode === 'daily');
   if (mode === 'daily') {
-    dayEl.textContent = `오늘 · ${idx}/${S.queue.length || 7}`;
+    dayEl.textContent = `${langNow === 'en' ? 'TODAY' : (langNow === 'ja' ? '今日' : '오늘')} · ${idx}/${S.queue.length || 7}`;
   } else if (mode === 'act2') {
     dayEl.textContent = cfg.isEndless
-      ? `2막 야근 ${S.day} · ${idx}/${S.queue.length || cfg.quota}`
+      ? `ACT2 ${S.day} · ${idx}/${S.queue.length || cfg.quota}`
       : `2막 D-${cfg.daysLeft} · ${idx}/${S.queue.length || cfg.quota}`;
   } else {
     dayEl.textContent = cfg.isEndless
-      ? `야근 ${S.day}일 · ${idx}/${S.queue.length || cfg.quota}`
-      : `D-${cfg.daysLeft} · ${S.day}일 ${idx}/${S.queue.length || cfg.quota}`;
+      ? `D+${S.day} · ${idx}/${S.queue.length || cfg.quota}`
+      : `D-${cfg.daysLeft} · ${langNow === 'en' ? `Day ${S.day}` : `${S.day}${langNow === 'ja' ? '日' : '일'}`} ${idx}/${S.queue.length || cfg.quota}`;
   }
 
   const trustEl = $('hudTrust');
@@ -383,10 +392,10 @@ function updateHud() {
     nyangEl.textContent = `${estScore.toLocaleString()}점 (예상)`;
     nyangEl.classList.remove('met');
   } else {
-    if (bailLblEl) bailLblEl.textContent = mode === 'act2' ? '2막 보석금' : '귀환 보석금';
+    if (bailLblEl) bailLblEl.textContent = mode === 'act2' ? i18nT('bailLabelAct2') : i18nT('bailLabel');
     fillEl.style.width = `${Math.max(2, pct)}%`;
     fillEl.classList.toggle('met', bp.met);
-    nyangEl.textContent = `${S.nyang.toLocaleString()} / ${(bp.target || (mode === 'act2' ? ACT2_BAIL_TARGET : BAIL_TARGET)).toLocaleString()}냥`;
+    nyangEl.textContent = `${S.nyang.toLocaleString()} / ${(bp.target || (mode === 'act2' ? ACT2_BAIL_TARGET : BAIL_TARGET)).toLocaleString()}${langNow === 'en' ? '' : (langNow === 'ja' ? '両' : '냥')}`;
     nyangEl.classList.toggle('met', bp.met);
   }
 
@@ -394,7 +403,7 @@ function updateHud() {
   const heatEl = $('hudHeat');
   if (heatPct > 0 && mode !== 'daily') {
     heatEl.style.display = 'inline-flex';
-    heatEl.textContent = `감사 ${heatPct}%`;
+    heatEl.textContent = `${langNow === 'en' ? 'Audit' : (langNow === 'ja' ? '監査' : '감사')} ${heatPct}%`;
   } else {
     heatEl.style.display = 'none';
   }
@@ -404,8 +413,8 @@ function updateHud() {
     : (cfg.isEndless ? '야근' : (mode === 'act2' ? '2막' : `D-${cfg.daysLeft}`));
   const wpCount = Array.isArray(S.wantedPosters) ? S.wantedPosters.length : (S.wantedPoster ? 1 : 0);
   const edExtras = [];
-  if (S.crackdownRegion) edExtras.push(`단속:${S.crackdownRegion}`);
-  if (wpCount > 0) edExtras.push(wpCount >= 2 ? `수배전단 ${wpCount}` : '수배전단');
+  if (S.crackdownRegion) edExtras.push(`${langNow === 'en' ? 'Chk' : (langNow === 'ja' ? '取締' : '단속')}:${localizeRegion(S.crackdownRegion)}`);
+  if (wpCount > 0) edExtras.push(wpCount >= 2 ? `${langNow === 'en' ? 'Wanted' : (langNow === 'ja' ? '手配' : '수배전단')} ${wpCount}` : (langNow === 'en' ? 'Wanted' : (langNow === 'ja' ? '手配' : '수배전단')));
   const edSuffix = edExtras.length ? ` · ${edExtras.join(' · ')}` : ` — ${cfg.shortRule}`;
   $('edictTxt').textContent = `${cfg.title}${edSuffix}`;
 
@@ -429,8 +438,15 @@ function updateHud() {
   const bribeEl = $('bribeBanner');
   const stageEl = document.querySelector('.stage-wrap');
   if (soul && soul.bribe && soul.bribe.decided === null && !_stampBusy && S.phase === 'playing' && !hideTutBribe) {
-    $('bribeTitle').textContent = `노잣돈 봉투 (+${soul.bribe.amount}냥 · 감사위험 +${Math.round(soul.bribe.risk * 100)}%)`;
-    $('bribePitch').textContent = soul.bribe.pitch;
+    const trBribe = localizeSoul(soul);
+    $('bribeTitle').textContent = langNow === 'en'
+      ? `Bribe (+${soul.bribe.amount} · Audit +${Math.round(soul.bribe.risk * 100)}%)`
+      : (langNow === 'ja'
+        ? `賄賂封筒 (+${soul.bribe.amount}両 · 監査 +${Math.round(soul.bribe.risk * 100)}%)`
+        : `노잣돈 봉투 (+${soul.bribe.amount}냥 · 감사위험 +${Math.round(soul.bribe.risk * 100)}%)`);
+    $('bribePitch').textContent = trBribe?.bribePitch || soul.bribe.pitch;
+    $('btnBribeAccept').textContent = i18nT('bribeAccept');
+    $('btnBribeRefuse').textContent = i18nT('bribeRefuse');
     bribeEl.classList.add('open');
     if (stageEl) stageEl.classList.add('has-bribe');
   } else {
@@ -446,20 +462,20 @@ function updateHud() {
   const canUseTool = !!soul && !_stampBusy && S.phase === 'playing';
   const canInterrogate = canUseTool && cntI < maxI;
   iBtn.disabled = !canInterrogate;
-  if (!soul || cntI >= maxI) iBtn.textContent = '추궁끝';
-  else if (maxI >= 2) iBtn.textContent = `추궁${cntI + 1}`;
-  else iBtn.textContent = '추궁';
+  if (!soul || cntI >= maxI) iBtn.textContent = langNow === 'en' ? 'Done' : (langNow === 'ja' ? '済' : '추궁끝');
+  else if (maxI >= 2) iBtn.textContent = `${i18nT('btnInterrogate')}${cntI + 1}`;
+  else iBtn.textContent = i18nT('btnInterrogate');
   if (lBtn) {
     lBtn.disabled = !canUseTool;
     lBtn.classList.toggle('checked', !!soul?.ledgerChecked);
     lBtn.textContent = wpCount > 0
-      ? (soul?.wantedChecked ? '수배✓' : (wpCount >= 2 ? '명부·수배2' : '명부·수배'))
-      : (soul?.ledgerChecked ? '명부✓' : '명부');
+      ? (soul?.wantedChecked ? `${i18nT('btnLedger')}✓` : (wpCount >= 2 ? `${i18nT('btnLedger')}·2` : i18nT('btnLedger')))
+      : (soul?.ledgerChecked ? `${i18nT('btnLedger')}✓` : i18nT('btnLedger'));
   }
   if (pBtn) {
     pBtn.disabled = !canUseTool;
     pBtn.classList.toggle('checked', !!soul?.phoneCalled);
-    pBtn.textContent = soul?.phoneCalled ? '녹취' : '전화';
+    pBtn.textContent = soul?.phoneCalled ? (langNow === 'en' ? 'Log' : (langNow === 'ja' ? '録音' : '녹취')) : i18nT('btnPhone');
   }
 
   const stampDisabled = _stampBusy || S.phase !== 'playing' || !soul;
@@ -468,7 +484,7 @@ function updateHud() {
   $('btnLiving').disabled = stampDisabled;
   $('btnHell').classList.toggle('tutorial-focus', !!soul?.isTutorial && !!soul.scan.face && !stampDisabled);
 
-  $('btnMute').textContent = audio.muted ? '무' : '음';
+  $('btnMute').textContent = audio.muted ? (langNow === 'en' ? 'OFF' : (langNow === 'ja' ? '消' : '무')) : (langNow === 'en' ? 'SFX' : (langNow === 'ja' ? '音' : '음'));
   updateSpiritHud();
   syncPcSideDesk();
 }
@@ -668,8 +684,9 @@ function openLedgerModal(initialTab = 'ledger') {
   curEl.replaceChildren();
   const p = res.currentPass;
   if (p) {
-    curEl.appendChild(makeEl('b', '', '현재 통행증'));
-    curEl.appendChild(document.createTextNode(`${p.name} (${p.age}세) · [${p.region}] · #${p.sealCode} · ${p.cause}`));
+    const trCur = localizeSoul(soul);
+    curEl.appendChild(makeEl('b', '', getLang() === 'en' ? 'PASS' : (getLang() === 'ja' ? '通行証' : '현재 통행증')));
+    curEl.appendChild(document.createTextNode(`${trCur?.name || p.name} (${p.age}) · [${trCur?.region || p.region}] · #${p.sealCode} · ${trCur?.cause || p.cause}`));
   }
   const listEl = $('ledgerList');
   listEl.replaceChildren();
@@ -679,10 +696,12 @@ function openLedgerModal(initialTab = 'ledger') {
     for (const row of res.ledger) {
       const card = makeEl('div', 'ledger-row');
       const top = makeEl('div', 'ledger-row-top');
-      top.appendChild(makeEl('span', '', `${row.name} (${row.age}세) · ${row.region}`));
+      const matchS = (S.queue || []).find((q) => q.surface?.sealCode === row.sealCode || q.surface?.name === row.name);
+      const trR = matchS ? localizeSoul(matchS) : null;
+      top.appendChild(makeEl('span', '', `${trR?.name || localizeFallbackName(row.name, row.sealCode)} (${row.age}) · ${localizeRegion(row.region)}`));
       top.appendChild(makeEl('span', 'ledger-code', `#${row.sealCode}`));
       card.appendChild(top);
-      card.appendChild(makeEl('div', 'ledger-row-sub', `${row.statusNote} · ${row.cause}`));
+      card.appendChild(makeEl('div', 'ledger-row-sub', `${localizeStatus(row.statusNote)} · ${trR?.cause || row.cause}`));
       listEl.appendChild(card);
     }
   }
@@ -703,10 +722,13 @@ function handlePhoneCall() {
   audio.unlock();
   const res = callMortalPhone(S);
   if (!res.ok) return;
-  const fullLine = `"${res.line}"`;
+  const trCall = localizeSoul(soul);
+  const calleeDisp = trCall?.callee || res.callee;
+  const lineDisp = trCall?.line || res.line;
+  const fullLine = `"${lineDisp}"`;
   _phoneFullText = fullLine;
   clearInterval(_phoneTypeTimer);
-  $('phoneSlipHdr').textContent = `이승 확인 전화 · ${res.callee}`;
+  $('phoneSlipHdr').textContent = `${i18nT('phoneHdrPrefix')}${calleeDisp}`;
   $('phoneSlip').classList.add('open');
   renderer.setPhoneOpen(true);
 
@@ -1092,9 +1114,12 @@ function handleInterrogate(evidenceType = null) {
   }
   renderer.triggerInterrogateReaction(r.isGuilty, !!(evidenceType && r.targetedHit));
   const soul = getCurrentSoul(S);
+  const lang = getLang();
+  const trSoul = localizeSoul(soul);
   if (!soul?.isTutorial) {
-    const tag = evidenceType ? (r.targetedHit ? '[정타!] ' : '[헛짚음] ') : '';
-    showToast(`${tag}심문(${r.stage}/${r.maxStage}): "${r.question}"`, r.targetedHit && evidenceType ? 'good' : '', { belowPlacard: true, durationMs: 2800 });
+    const tag = evidenceType ? (r.targetedHit ? (lang === 'en' ? '[HIT!] ' : (lang === 'ja' ? '[的中!] ' : '[정타!] ')) : (lang === 'en' ? '[MISS] ' : (lang === 'ja' ? '[外れ] ' : '[헛짚음] '))) : '';
+    const qDisp = trSoul?.q || r.question;
+    showToast(`${tag}(${r.stage}/${r.maxStage}): "${qDisp}"`, r.targetedHit && evidenceType ? 'good' : '', { belowPlacard: true, durationMs: 2800 });
   }
   saveGame(S);
   updateHud();
@@ -1165,6 +1190,8 @@ function handleVerdict(verdictId, { force = false } = {}) {
   if (String(res.note || '').includes('수배')) rewardText = rewardText ? `수배 검거 ${rewardText}` : '수배 검거!';
   else if (String(res.note || '').includes('교차')) rewardText = rewardText ? `교차감식 ${rewardText}` : '교차감식!';
 
+  const langV = getLang();
+  const trVer = localizeSoul(res.soul);
   let delayMs = res.isBossDefeated ? 1100 : (res.outcome === 'double_cross' ? 980 : 620);
   if (res.outcome === 'wrong') {
     delayMs = 1280;
@@ -1173,20 +1200,26 @@ function handleVerdict(verdictId, { force = false } = {}) {
     else if (res.soul.kind === 'living') audio.wrongFlatline();
     else if (res.soul.possessedLiving || res.soul.wantedCulprit) audio.wrongDemonLaugh();
     else audio.judgeWrong();
-    showToast(res.note, 'bad', { durationMs: 3600 });
+    showToast(trVer?.mistake || res.note, 'bad', { durationMs: 3600 });
   } else if (res.outcome === 'double_cross') {
-    renderer.triggerStamp(verdictId, res.note, res.correct, { isDoubleCross: true, rewardText: '뒤통수 +25냥 (감사↓)', streak: S.streak || 0 });
+    const dcSub = langV === 'en' ? 'Double-cross +25 (Audit ↓)' : (langV === 'ja' ? '逆転 +25両 (監査↓)' : '뒤통수 +25냥 (감사↓)');
+    const dcToast = langV === 'en'
+      ? `${trVer?.name || 'Suspect'} stripped of bribe & sent to HELL!`
+      : (langV === 'ja' ? `${trVer?.name || '容疑者'}の賄賂を没収し地獄送り！` : res.note);
+    renderer.triggerStamp(verdictId, res.note, res.correct, { isDoubleCross: true, rewardText: dcSub, streak: S.streak || 0 });
     audio.doubleCross();
     triggerHaptic([24, 18, 42]);
-    showToast(res.note, 'good', { durationMs: 3200 });
+    showToast(dcToast, 'good', { durationMs: 3200 });
   } else if (res.edictFine > 0) {
-    renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated, rewardText: `벌금 -${res.edictFine}냥`, streak: S.streak || 0 });
+    const fTxt = langV === 'en' ? `Fine -${res.edictFine}` : (langV === 'ja' ? `罰金 -${res.edictFine}両` : `벌금 -${res.edictFine}냥`);
+    renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated, rewardText: fTxt, streak: S.streak || 0 });
     audio.edictFine();
-    showToast(res.note, 'bad', { durationMs: 3400 });
+    showToast(langV === 'en' ? `Edict violation! ${fTxt}` : (langV === 'ja' ? `勅令違反！ ${fTxt}` : res.note), 'bad', { durationMs: 3400 });
   } else {
-    renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated, rewardText, streak: S.streak || 0 });
+    const okToast = langV === 'en' ? 'Verdict stamped!' : (langV === 'ja' ? '判定完了！' : res.note);
+    renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated, rewardText: langV === 'ko' ? rewardText : '', streak: S.streak || 0 });
     audio.judgeOk(S.streak || 1);
-    showToast(res.note, res.outcome === 'bribed_pass' ? '' : 'good');
+    showToast(okToast, res.outcome === 'bribed_pass' ? '' : 'good');
   }
 
   saveGame(S);
@@ -1457,7 +1490,7 @@ function flashButtonLabel(btnId, tempLabel, ms = 1800) {
 }
 
 async function handleShareText() {
-  const text = buildShareText(S);
+  const text = localizeShareText(buildShareText(S), S);
   const nativeShare = window.__desk49NativeShare;
   if (nativeShare && typeof nativeShare.shareText === 'function') {
     try {

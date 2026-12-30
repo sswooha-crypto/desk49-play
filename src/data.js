@@ -1602,7 +1602,7 @@ function makeProceduralSoul(rng, kind, day, seqId) {
     trueDate = '생존 중';
     remainYears = 15 + Math.floor(rng() * 50);
     revealTag = `심장 박동 감지! (수명 ${remainYears}년 남음)`;
-    mistakeNote = `아직 살아 숨 쉬는 ${name}(${age})을(를) 잘못 보냈습니다.`;
+    mistakeNote = `아직 살아 숨 쉬는 ${name}(${age})${pickJosa(name, '을', '를')} 잘못 보냈습니다.`;
     if (day >= 2 && rng() < 0.28) {
       const amt = 50 + Math.floor(rng() * 31);
       bribe = {

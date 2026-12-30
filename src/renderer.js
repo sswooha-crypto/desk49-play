@@ -9,6 +9,7 @@
 
 import { ARCHETYPES, PALETTE, VERDICTS, BAIL_TARGET, TOTAL_DAYS } from './data.js';
 import { isSoulScanVerified } from './engine.js';
+import { getLang, t as i18nT, localizeSoul, localizeCutinText } from './i18n.js';
 
 const FONT_SANS = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 const FONT_SERIF = '"AppleMyungjo", "Batang", "Noto Serif KR", Georgia, serif';
@@ -397,7 +398,13 @@ export class DeskRenderer {
       this.hitstop = 0.045;
       this.addTrauma(0.32);
       const L = this.layout;
-      this.pushFloatingNote('모순 적발!', '+15냥 · 자백 확보', PALETTE.sealRed, -12, 1.25);
+      this.pushFloatingNote(
+        getLang() === 'en' ? 'BUSTED!' : (getLang() === 'ja' ? '矛盾発覚!' : '모순 적발!'),
+        getLang() === 'en' ? '+15 · Confession' : (getLang() === 'ja' ? '+15両 · 自白獲得' : '+15냥 · 자백 확보'),
+        PALETTE.sealRed,
+        -12,
+        1.25,
+      );
       this._spawnCoinSparks(L.faceZone.x, L.faceZone.y - L.faceZone.r * 0.85, PALETTE.brass, 10);
     } else {
       // Neutral defensive twitch for ANY soul — zero guilt spoiler halo or trauma disparity!
@@ -493,12 +500,20 @@ export class DeskRenderer {
 
   triggerStamp(verdictId, noteText, isCorrect, { isBossDefeated = false, isDoubleCross = false, rewardText = '', streak = 0 } = {}) {
     const v = VERDICTS[verdictId] || VERDICTS.hell;
+    const lang = getLang();
+    const stampLabel = lang === 'en'
+      ? (verdictId === 'hell' ? 'HELL' : (verdictId === 'reincarnate' ? 'REBORN' : 'RETURN'))
+      : (lang === 'ja'
+        ? (verdictId === 'hell' ? '地獄行' : (verdictId === 'reincarnate' ? '転生許可' : '現世送還'))
+        : v.stampText);
     const L = this.layout;
     const sx = L.cardX + Math.round(L.cardW * 0.46);
     const sy = L.cardY + Math.round(L.cardH * 0.56);
     this.stampAnim = {
       verdictId,
-      text: isDoubleCross ? '먹튀 검거!' : (isBossDefeated ? '영수증 확정' : v.stampText),
+      text: isDoubleCross
+        ? (lang === 'en' ? 'BUSTED!' : (lang === 'ja' ? '逆転検挙!' : '먹튀 검거!'))
+        : (isBossDefeated ? (lang === 'en' ? 'RECEIPT OK' : '영수증 확정') : stampLabel),
       col: isDoubleCross ? PALETTE.brass : (isBossDefeated ? PALETTE.jade : v.col),
       t: 0,
       dur: isDoubleCross ? 0.92 : 0.68,
@@ -511,8 +526,8 @@ export class DeskRenderer {
     if (isDoubleCross) {
       this._spawnCoinSparks(sx, sy - 10, PALETTE.brass, 26);
       this.floatingNotes.push({
-        text: '뇌물 뺏고 지옥행!',
-        sub: rewardText || '뒤통수 +25냥 (감사↓)',
+        text: lang === 'en' ? 'Bribe Taken → HELL!' : (lang === 'ja' ? '賄賂奪取・地獄行!' : '뇌물 뺏고 지옥행!'),
+        sub: rewardText || (lang === 'en' ? 'Double-cross +25' : (lang === 'ja' ? '逆転 +25両' : '뒤통수 +25냥 (감사↓)')),
         col: PALETTE.brass,
         y: L.sillY + 6,
         t: 0,
@@ -520,8 +535,10 @@ export class DeskRenderer {
       });
     } else if (isCorrect) {
       const headline = isBossDefeated
-        ? '마왕 처단 · 귀환 승인!'
-        : (streak >= 3 ? `연속 ${streak}명 적중!` : (rewardText || '심판 확정'));
+        ? (lang === 'en' ? 'BOSS CLEARED!' : '마왕 처단 · 귀환 승인!')
+        : (streak >= 3
+          ? (lang === 'en' ? `${streak}x STREAK!` : (lang === 'ja' ? `${streak}連続的中!` : `연속 ${streak}명 적중!`))
+          : (rewardText || (lang === 'en' ? 'CONFIRMED' : (lang === 'ja' ? '判定確定' : '심판 확정'))));
       const subLine = (isBossDefeated || streak >= 3) ? rewardText : '';
       this.floatingNotes.push({
         text: headline,
@@ -1055,13 +1072,16 @@ export class DeskRenderer {
     // Hanging placard (Boss / Act 2 / Daily accents)
     const isBoss = !!this.soul?.isBoss;
     const isTrueBoss = this.soul?.id === 'sp_blood_tyrant_true';
+    const langNow = getLang();
     const placardTxt = isTrueBoss
-      ? '최종 심판 · 흑천마 진체'
+      ? (langNow === 'en' ? 'FINAL · TRUE DEMON' : '최종 심판 · 흑천마 진체')
       : (isBoss
-        ? '최종 심판 · 흑천마'
+        ? (langNow === 'en' ? 'FINAL BOSS' : '최종 심판 · 흑천마')
         : (this.mode === 'act2'
-          ? '특별 창구 · 2막'
-          : (this.mode === 'daily' ? '오늘의 창구' : '제 49 창구')));
+          ? (langNow === 'en' ? 'ACT II · SPECIAL' : '특별 창구 · 2막')
+          : (this.mode === 'daily'
+            ? (langNow === 'en' ? "TODAY'S DESK" : (langNow === 'ja' ? '今日の窓口' : '오늘의 창구'))
+            : i18nT('placard'))));
     const pw = isTrueBoss ? 156 : (isBoss ? 128 : (this.mode === 'act2' ? 108 : (this.mode === 'daily' ? 96 : 88)));
     const ph = L.compact ? 17 : 20;
     const px = Math.round((W - pw) / 2);
@@ -1142,14 +1162,15 @@ export class DeskRenderer {
 
     // Surface quote or latest interrogation stage reply note
     if (!truthMode && this.soul && !this.wrongCutin) {
+      const trS = localizeSoul(this.soul);
       const cntI = this.soul.interrogateCount || 0;
       const isReply = cntI > 0;
       const displayTxt = isReply
-        ? (this.soul.lastInterrogateReply
+        ? (trS?.a || this.soul.lastInterrogateReply
           || (cntI >= 3 && this.soul.interrogate3
             ? this.soul.interrogate3.reply
             : (cntI >= 2 && this.soul.interrogate2 ? this.soul.interrogate2.reply : this.soul.interrogate.reply)))
-        : this.soul.surface.speech;
+        : (trS?.speech || this.soul.surface.speech);
       if (displayTxt) {
         this._drawSpeechNote(ctx, L, displayTxt, isReply);
       }
@@ -1550,7 +1571,7 @@ export class DeskRenderer {
       ctx.font = `900 9px ${FONT_SERIF}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('심문 답변', bx + 29, by + bh / 2 + 0.5);
+      ctx.fillText(i18nT('interrogateTag'), bx + 29, by + bh / 2 + 0.5);
       textX = bx + 55;
     }
 
@@ -1770,23 +1791,26 @@ export class DeskRenderer {
     ctx.lineTo(cardX + cardW - 10, hdrBottom + 2.5);
     ctx.stroke();
 
+    const trSoul = localizeSoul(s);
+    const curLang = getLang();
+
     ctx.font = `900 ${compact ? 11 : 13}px ${FONT_SERIF}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText('저승 통행증', cardX + 14, cardY + 6 + hdrH / 2 + 0.5);
+    ctx.fillText(i18nT('passHeader'), cardX + 14, cardY + 6 + hdrH / 2 + 0.5);
 
     const daysLeft = Math.max(0, TOTAL_DAYS - this.dayNum + 1);
     ctx.textAlign = 'right';
     ctx.font = `800 ${compact ? 9.5 : 10.5}px ${FONT_SANS}`;
     ctx.fillStyle = PALETTE.sealRed;
     const hdrRight = s.rushTimerSec > 0
-      ? '제49창구 · 긴급 민원'
+      ? (curLang === 'en' ? 'URGENT' : (curLang === 'ja' ? '緊急' : '제49창구 · 긴급 민원'))
       : (this.mode === 'daily'
-        ? '오늘의 창구 · 7명'
+        ? (curLang === 'en' ? 'DAILY · 7' : (curLang === 'ja' ? '今日 · 7名' : '오늘의 창구 · 7명'))
         : (this.mode === 'act2'
-          ? (daysLeft > 0 ? `2막 특별 · D-${daysLeft}` : `2막 야근 ${this.dayNum}일`)
-          : (daysLeft > 0 ? `제49창구 · D-${daysLeft}` : `제49창구 · 야근 ${this.dayNum}일`)));
+          ? (daysLeft > 0 ? `ACT II · D-${daysLeft}` : `ACT II · ${this.dayNum}`)
+          : (daysLeft > 0 ? (curLang === 'en' ? `D-${daysLeft}` : (curLang === 'ja' ? `第49窓口 · D-${daysLeft}` : `제49창구 · D-${daysLeft}`)) : `D+${this.dayNum}`)));
     ctx.fillText(hdrRight, cardX + cardW - 14, cardY + 6 + hdrH / 2 + 0.5);
 
     const tx = cardX + 14;
@@ -1812,9 +1836,10 @@ export class DeskRenderer {
     ctx.textBaseline = 'top';
     ctx.fillStyle = PALETTE.woodBorder;
     ctx.font = `700 ${compact ? 9.5 : 11}px ${FONT_SERIF}`;
-    ctx.fillText('성명', tx, bodyTop + 2);
+    ctx.fillText(i18nT('lblName'), tx, bodyTop + 2);
     ctx.fillStyle = PALETTE.ink;
-    const nameTxt = `${s.surface.name} (${s.surface.age}세)`;
+    const dispName = trSoul?.name || s.surface.name;
+    const nameTxt = curLang === 'en' ? `${dispName} (${s.surface.age})` : `${dispName} (${s.surface.age}${curLang === 'ja' ? '歳' : '세'})`;
     const nameMaxW = Math.max(88, textMaxW - 34);
     let nameFs = compact ? 14 : 17.5;
     while (nameFs > 11) {
@@ -1829,11 +1854,10 @@ export class DeskRenderer {
     const codeSuffix = s.surface.sealCode ? ` · #${s.surface.sealCode}` : '';
     ctx.fillStyle = PALETTE.woodBorder;
     ctx.font = `700 ${compact ? 9.5 : 11}px ${FONT_SERIF}`;
-    ctx.fillText('사망', tx, yDate + 2);
+    ctx.fillText(i18nT('lblDeath'), tx, yDate + 2);
     ctx.font = `800 ${compact ? 11.5 : 13.5}px ${FONT_SANS}`;
 
     if (truthMode && s.truth.sealForged) {
-      // Neutral wood-brown strikethrough & ink forged date — player must actually read the mismatch!
       ctx.fillStyle = PALETTE.woodBorder;
       ctx.fillText(s.surface.deathDate, tx + 34, yDate);
       const dw = ctx.measureText(s.surface.deathDate).width;
@@ -1856,10 +1880,12 @@ export class DeskRenderer {
     const yCause = yDate + rowGap + (truthMode && s.truth.sealForged ? (compact ? 7 : 10) : 0);
     ctx.fillStyle = PALETTE.woodBorder;
     ctx.font = `700 ${compact ? 9.5 : 11}px ${FONT_SERIF}`;
-    ctx.fillText('사인', tx, yCause + 2);
+    ctx.fillText(i18nT('lblCause'), tx, yCause + 2);
     ctx.fillStyle = PALETTE.ink;
     ctx.font = `800 ${compact ? 10.5 : 12}px ${FONT_SANS}`;
-    const regionCause = s.surface.region ? `[${s.surface.region}] ${s.surface.cause}` : s.surface.cause;
+    const dispReg = trSoul?.region || s.surface.region;
+    const dispCause = trSoul?.cause || s.surface.cause;
+    const regionCause = dispReg ? `[${dispReg}] ${dispCause}` : dispCause;
     const cLines = wrapText(ctx, regionCause, textMaxW - 32, 2);
     cLines.forEach((ln, idx) => {
       ctx.fillText(ln, tx + 34, yCause + idx * (compact ? 12 : 15));
@@ -1869,9 +1895,9 @@ export class DeskRenderer {
     const dotY = cardY + cardH - (compact ? 14 : 18);
     const verified = isSoulScanVerified(s);
     const zones = [
-      { key: 'face', label: '얼굴' },
-      { key: 'chest', label: '가슴' },
-      { key: 'seal', label: '관인' },
+      { key: 'face', label: i18nT('zoneFace') },
+      { key: 'chest', label: i18nT('zoneChest') },
+      { key: 'seal', label: i18nT('zoneSeal') },
     ];
     let zx = cardX + 14;
     ctx.textBaseline = 'middle';
@@ -1904,7 +1930,7 @@ export class DeskRenderer {
 
     const scannedCount = [s.scan.face, s.scan.chest, s.scan.seal].filter(Boolean).length;
     if (s.isTutorial && verified) {
-      const tag = '감식 ×1.25';
+      const tag = curLang === 'en' ? 'Scan ×1.25' : (curLang === 'ja' ? '確認 ×1.25' : '감식 ×1.25');
       ctx.font = `900 ${compact ? 9 : 10}px ${FONT_SANS}`;
       const tw = ctx.measureText(tag).width + 12;
       const bx = cardX + cardW - tw - 12;
@@ -1920,9 +1946,9 @@ export class DeskRenderer {
     } else {
       // Compact neutral cross-check progress strip (0% answer color leak!)
       const checks = [];
-      if (s.ledgerChecked) checks.push('명부');
-      if (s.phoneCalled) checks.push('전화');
-      if ((s.interrogateCount || 0) > 0) checks.push('추궁');
+      if (s.ledgerChecked) checks.push(i18nT('btnLedger'));
+      if (s.phoneCalled) checks.push(i18nT('btnPhone'));
+      if ((s.interrogateCount || 0) > 0) checks.push(i18nT('btnInterrogate'));
       ctx.textAlign = 'right';
       ctx.font = `800 ${compact ? 8.5 : 9.5}px ${FONT_SANS}`;
       if (checks.length > 0) {
@@ -1931,8 +1957,8 @@ export class DeskRenderer {
       } else if (!compact) {
         ctx.fillStyle = PALETTE.woodBorder;
         const hintTxt = scannedCount > 0
-          ? `감식 ${scannedCount}/3`
-          : (this.mode === 'daily' ? '오늘의 시드 · 교차대조' : '사진·명부·전화 대조');
+          ? (curLang === 'en' ? `Scan ${scannedCount}/3` : (curLang === 'ja' ? `確認 ${scannedCount}/3` : `감식 ${scannedCount}/3`))
+          : (curLang === 'en' ? 'Ledger · Call · Mirror' : (curLang === 'ja' ? '写真・名簿・電話照合' : (this.mode === 'daily' ? '오늘의 시드 · 교차대조' : '사진·명부·전화 대조')));
         ctx.fillText(hintTxt, cardX + cardW - 14, dotY + 0.5);
       }
     }
@@ -1958,8 +1984,8 @@ export class DeskRenderer {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isForgedTruth ? '#751c16' : PALETTE.sealRed;
     ctx.font = `900 ${Math.round(sealR * 0.42)}px ${FONT_SERIF}`;
-    ctx.fillText('염라', 0, -sealR * 0.21);
-    ctx.fillText('관인', 0, sealR * 0.24);
+    ctx.fillText(i18nT('sealTop'), 0, -sealR * 0.21);
+    ctx.fillText(i18nT('sealBot'), 0, sealR * 0.24);
 
     if (isForgedTruth) {
       ctx.strokeStyle = PALETTE.ink;
@@ -2150,10 +2176,10 @@ export class DeskRenderer {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.ink;
     ctx.font = `900 ${L.compact ? 9.5 : 10.5}px ${FONT_SERIF}`;
-    ctx.fillText(this.spiritExhausted ? '영력 소진' : (this.fogged ? '김 서림' : '업경대'), 0, -5);
+    ctx.fillText(this.spiritExhausted ? (getLang() === 'en' ? 'EMPTY' : '영력 소진') : (this.fogged ? (getLang() === 'en' ? 'FOGGED' : '김 서림') : i18nT('mirrorTop')), 0, -5);
     ctx.fillStyle = (this.fogged || this.spiritExhausted) ? PALETTE.sealRed : (urgency ? PALETTE.sealRed : PALETTE.jade);
     ctx.font = `800 ${L.compact ? 8 : 8.5}px ${FONT_SANS}`;
-    ctx.fillText(this.spiritExhausted ? '판정 필요' : (this.fogged ? '회복 중' : '문지르기'), 0, 7);
+    ctx.fillText(this.spiritExhausted ? (getLang() === 'en' ? 'STAMP' : '판정 필요') : (this.fogged ? (getLang() === 'en' ? 'WAIT' : '회복 중') : i18nT('mirrorBot')), 0, 7);
 
     if (!this.fogged && !this.spiritExhausted && !this.soul?.isTutorial) {
       ctx.globalAlpha = 0.5 + 0.45 * pulse;
@@ -2213,8 +2239,8 @@ export class DeskRenderer {
       return;
     }
     const txt = faceDone
-      ? '② 악귀 발각! 아래 [지옥행] 도장을 찍으세요!'
-      : '① 거울을 얼굴로 끌어 비춰 보세요!';
+      ? i18nT('tutStep2')
+      : i18nT('tutStep1');
     ctx.font = `900 ${L.compact ? 10.5 : 11.5}px ${FONT_SANS}`;
     const bw = Math.min(L.W - 20, ctx.measureText(txt).width + 24);
     const bx = Math.round((L.W - bw) / 2);
@@ -2292,7 +2318,7 @@ export class DeskRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText('"전 정말… 아무 죄도 없었는데…"', W / 2, boothBottom - 27.5);
+      ctx.fillText(localizeCutinText(wc) || '"전 정말… 아무 죄도 없었는데…"', W / 2, boothBottom - 27.5);
     } else if (wc.special === 'possessed') {
       // Cold morgue reveal for trusting 75 BPM on a body-snatching demon!
       ctx.fillStyle = 'rgba(28, 34, 36, 0.90)';
@@ -2320,7 +2346,7 @@ export class DeskRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = PALETTE.hanjiLight;
-      ctx.fillText('"영안실 침대에서 방금 걸어 나왔지, 히히"', W / 2, boothBottom - 27.5);
+      ctx.fillText(localizeCutinText(wc) || '"영안실 침대에서 방금 걸어 나왔지, 히히"', W / 2, boothBottom - 27.5);
     } else if (wc.special === 'wanted') {
       ctx.fillStyle = 'rgba(28, 26, 24, 0.88)';
       ctx.fillRect(0, 0, W, boothBottom);
@@ -2361,7 +2387,7 @@ export class DeskRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = PALETTE.hanjiLight;
-      ctx.fillText('"전단지도 안 보고 도장 찍네? 고맙다"', W / 2, boothBottom - 27.5);
+      ctx.fillText(localizeCutinText(wc) || '"전단지도 안 보고 도장 찍네? 고맙다"', W / 2, boothBottom - 27.5);
     } else if (wc.kind === 'demon') {
       // Zoomed demon truth reveal + eerie chuckle line (soft fade, WCAG-safe!)
       ctx.fillStyle = 'rgba(28, 26, 24, 0.86)';
@@ -2399,7 +2425,7 @@ export class DeskRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = PALETTE.hanjiLight;
-      ctx.fillText('"히히… 감사하오, 차사 나리"', W / 2, boothBottom - 27.5);
+      ctx.fillText(localizeCutinText(wc) || '"히히… 감사하오, 차사 나리"', W / 2, boothBottom - 27.5);
     } else if (wc.kind === 'living') {
       // Flatline ECG across the booth window!
       ctx.fillStyle = 'rgba(43, 59, 69, 0.90)';
@@ -2434,7 +2460,7 @@ export class DeskRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = PALETTE.hanjiLight;
-      ctx.fillText('심박 정지 — 이승 응급실 초비상', W / 2, ly + 36);
+      ctx.fillText(localizeCutinText(wc) || '심박 정지 — 이승 응급실 초비상', W / 2, ly + 36);
     } else {
       ctx.fillStyle = 'rgba(28, 26, 24, 0.72)';
       ctx.fillRect(0, 0, W, boothBottom);
