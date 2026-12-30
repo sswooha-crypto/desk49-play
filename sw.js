@@ -1,5 +1,5 @@
-/* sw.js — 《저승창구 49번》 Offline-First Service Worker (v2.4.2) */
-const CACHE_NAME = 'desk49-v2.4.2';
+/* sw.js — 《저승창구 49번》 Offline-First Service Worker (v2.5.0) */
+const CACHE_NAME = 'desk49-v2.5.0';
 
 const PRECACHE_ASSETS = [
   './',
@@ -13,6 +13,7 @@ const PRECACHE_ASSETS = [
   './src/main.js',
   './src/report_card.js',
   './src/monetization.js',
+  './src/i18n.js',
   './assets/bgm_desk49.mp3',
   './assets/booth_bg.webp',
   './assets/hanji_desk.webp',

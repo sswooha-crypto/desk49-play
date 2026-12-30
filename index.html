@@ -79,6 +79,113 @@
       overflow: hidden;
     }
 
+    /* ===== PC / Steam Widescreen 2-Column Desk Wings (hidden on mobile < 960px) ===== */
+    .pc-wing {
+      display: none;
+      width: 280px;
+      height: min(96dvh, 840px);
+      flex: 0 0 auto;
+      background: linear-gradient(180deg, var(--hanji-light) 0%, var(--hanji) 100%);
+      border: 2.5px solid var(--ink);
+      border-radius: 6px;
+      padding: 10px 11px;
+      box-shadow: 0 10px 28px rgba(28, 26, 24, 0.45);
+      flex-direction: column;
+      gap: 7px;
+      overflow-y: auto;
+    }
+
+    .pc-wing-hdr {
+      font-family: var(--font-serif);
+      font-size: 12.5px;
+      font-weight: 900;
+      color: var(--seal-red);
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pc-edict-list, .pc-ledger-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 10.2px;
+      line-height: 1.34;
+    }
+
+    .pc-card {
+      background: var(--hanji-light);
+      border: 1.5px solid var(--wood-border);
+      border-radius: 4px;
+      padding: 5px 7px;
+      color: var(--ink);
+      word-break: keep-all;
+    }
+
+    .pc-card.is-new { border-left: 4px solid var(--seal-red); }
+    .pc-card-top { font-weight: 900; font-size: 10.5px; color: var(--desk); display: flex; justify-content: space-between; gap: 4px; }
+    .pc-key-box {
+      margin-top: auto;
+      flex: 0 0 auto;
+      background: var(--hanji-shade);
+      border: 1.5px dashed var(--wood-border);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--desk);
+      line-height: 1.45;
+      word-break: keep-all;
+    }
+
+    .pc-wanted-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Compact Language Switcher Pill Row (Title top-right) */
+    .lang-bar {
+      position: absolute;
+      top: max(6px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
+      display: inline-flex;
+      gap: 3px;
+      z-index: 5;
+    }
+
+    .title-doc {
+      margin-top: 22px;
+    }
+
+    .lang-pill {
+      padding: 3px 7px;
+      border-radius: 3px;
+      border: 1.5px solid var(--ink);
+      background: rgba(248, 242, 228, 0.90);
+      color: var(--desk);
+      font-size: 10px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .lang-pill.active {
+      background: var(--seal-red);
+      color: var(--hanji-light);
+    }
+
+    @media (min-width: 960px) {
+      body { gap: 16px; padding: 0 14px; }
+      .pc-wing { display: flex; }
+      #app {
+        height: min(96dvh, 840px);
+        border-radius: 6px;
+        border: 2.5px solid var(--ink);
+      }
+    }
+
     /* ===== Top HUD: Hanji Attendance Ledger & Bail Progress ===== */
     .hud-ledger {
       flex: 0 0 auto;
@@ -1879,6 +1986,19 @@
   </style>
 </head>
 <body>
+  <!-- PC Widescreen Left Desk Wing: Active Edicts & Hotkeys (hidden on mobile < 960px) -->
+  <aside class="pc-wing" id="pcLeftWing" aria-label="누적 칙령 및 단축키">
+    <div class="pc-wing-hdr">
+      <span id="pcEdictsHdr">누적 염라 칙령</span>
+      <span id="pcDayChip" style="font-size:10.5px;color:var(--desk);font-weight:800;">D-10</span>
+    </div>
+    <div class="pc-edict-list" id="pcEdictList"></div>
+    <div class="pc-key-box">
+      <div style="color:var(--seal-red);font-family:var(--font-serif);margin-bottom:3px;" id="pcKeysHdr">키보드 단축키</div>
+      <div id="pcKeyHintTxt">1 지옥 · 2 환생 · 3 송환 · W 명부 · E 전화 · Q 추궁 · R 거울</div>
+    </div>
+  </aside>
+
   <div id="app">
     <!-- Top Hanji Ledger HUD -->
     <header class="hud-ledger">
@@ -1930,7 +2050,7 @@
 
       <div class="interrogate-pop" id="interrogatePop" role="menu" aria-label="추궁 근거 선택">
         <div class="ipop-hdr">
-          <span>들이밀 근거 선택</span>
+          <span id="ipopHdrTxt">들이밀 근거 선택</span>
           <button class="ipop-close" id="btnCloseIpop" aria-label="추궁 닫기">×</button>
         </div>
         <div class="ipop-row">
@@ -1994,22 +2114,27 @@
       <img class="title-keyart" src="./assets/title_keyart.webp" alt="저승창구 49번 책상" />
       <div class="title-scrim"></div>
 
+      <div class="lang-bar" role="group" aria-label="Language">
+        <button type="button" class="lang-pill active" data-lang="ko">한국어</button>
+        <button type="button" class="lang-pill" data-lang="en">EN</button>
+        <button type="button" class="lang-pill" data-lang="ja">日本語</button>
+      </div>
       <div class="title-doc">
-        <div class="title-kicker">이승 귀환 채무 고지서 · 제49번 창구 임명장</div>
-        <h1 class="game-title">저승창구 <span>49번</span></h1>
+        <div class="title-kicker" id="titleKickerTxt">이승 귀환 채무 고지서 · 제49번 창구 임명장</div>
+        <h1 class="game-title" id="gameTitleTxt">저승창구 <span>49번</span></h1>
         <div class="title-rule-line"></div>
-        <p class="game-sub">명부 착오로 끌려온 신입 차사.<br/>10일 안에 <b>귀환 보석금 2,400냥</b>을 모아 이승으로 돌아가라.</p>
+        <p class="game-sub" id="titleSubTxt">명부 착오로 끌려온 신입 차사.<br/>10일 안에 <b>귀환 보석금 2,400냥</b>을 모아 이승으로 돌아가라.</p>
       </div>
 
       <div class="title-cta">
         <button class="btn-primary" id="btnStartNew">출근 도장 찍기 (D-10)</button>
         <div class="title-mode-row">
           <button class="btn-act2" id="btnStartAct2" disabled>
-            <span>2막: 특별 창구</span>
+            <span id="act2TitleTxt">2막: 특별 창구</span>
             <span class="btn-mode-sub" id="act2SubTxt">1막 완주 후 해금</span>
           </button>
           <button class="btn-daily" id="btnStartDaily">
-            <span>오늘의 창구</span>
+            <span id="dailyTitleTxt">오늘의 창구</span>
             <span class="btn-mode-sub" id="dailyBestTxt">오늘 시드 7명 · 2분 컷</span>
           </button>
         </div>
@@ -2088,14 +2213,14 @@
       <div class="clipboard">
         <div class="panel-hdr">
           <h2 class="panel-title" id="paywallTitle">무료 체험 3일차 완주!</h2>
-          <span class="day-tag act2">정식판 예고</span>
+          <span class="day-tag act2" id="paywallTagTxt">정식판 예고</span>
         </div>
         <div class="paywall-stats" id="paywallStats"></div>
         <div class="paywall-hero">
           <div class="paywall-price-row">
-            <span class="paywall-price-now">₩3,300</span>
-            <span class="paywall-price-reg">정가 ₩4,900</span>
-            <span class="paywall-badge">72시간 얼리버드</span>
+            <span class="paywall-price-now" id="paywallNowTxt">₩3,300</span>
+            <span class="paywall-price-reg" id="paywallRegTxt">정가 ₩4,900</span>
+            <span class="paywall-badge" id="paywallBadgeTxt">72시간 얼리버드</span>
           </div>
           <ul class="paywall-list">
             <li><strong>한 번 구매 시 평생 무료 업데이트</strong> (신규 사건·시즌2·엔딩 추가 포함)</li>
@@ -2255,6 +2380,21 @@
       </div>
     </section>
   </div>
+
+  <!-- PC Widescreen Right Desk Wing: Live Death Ledger & Wanted Posters (hidden on mobile < 960px) -->
+  <aside class="pc-wing" id="pcRightWing" aria-label="당일 명부 및 수배 전단">
+    <div class="pc-wing-hdr">
+      <span id="pcLedgerHdr">당일 사망 명부</span>
+      <span id="pcLedgerCount" style="font-size:10.5px;color:var(--jade);font-weight:800;">0명</span>
+    </div>
+    <div class="pc-ledger-list" id="pcLedgerList"></div>
+    <div id="pcWantedSection" style="display:none;flex-direction:column;gap:6px;margin-top:6px;">
+      <div class="pc-wing-hdr">
+        <span id="pcWantedHdr">긴급 수배 전단</span>
+      </div>
+      <div class="pc-wanted-wrap" id="pcWantedList"></div>
+    </div>
+  </aside>
 
   <script type="module" src="./src/main.js"></script>
 </body>

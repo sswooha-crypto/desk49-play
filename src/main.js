@@ -23,6 +23,7 @@ import {
   isPreorderChecked, markPreorderChecked, purchaseFullUnlock,
   trackFunnelEvent, getFunnelSnapshot,
 } from './monetization.js';
+import { getLang, setLang, t as i18nT, applyDomTranslations } from './i18n.js';
 
 const audio = new DeskAudio();
 const canvas = document.getElementById('deskCanvas');
@@ -257,7 +258,7 @@ function refreshTitleButtons() {
     act2Btn.disabled = !mb.act2Unlocked;
     act2Sub.textContent = mb.act2Cleared
       ? 'S+ 제패 · 삼도천 대판관'
-      : (mb.act2Unlocked ? '목표 3,400냥 · 하드' : '1막 완주 후 해금');
+      : (mb.act2Unlocked ? '목표 3,400냥 · 하드' : i18nT('act2Locked'));
   }
   const todayKey = getTodayDateKey();
   const dailySub = $('dailyBestTxt');
@@ -265,7 +266,77 @@ function refreshTitleButtons() {
     const rec = mb.dailyRecords?.[todayKey];
     dailySub.textContent = rec && rec.bestScore > 0
       ? `최고 ${rec.bestScore.toLocaleString()}점 · ${rec.bestAcc}%`
-      : '오늘 시드 7명 · 2분 컷';
+      : i18nT('dailySub');
+  }
+}
+
+function syncPcSideDesk() {
+  const edList = $('pcEdictList');
+  const lgList = $('pcLedgerList');
+  if (!edList || !lgList) return;
+  const mode = S.mode || 'act1';
+  const cfg = getDayConfig(S.day, mode);
+  if ($('pcDayChip')) {
+    $('pcDayChip').textContent = mode === 'daily' ? '오늘' : (cfg.isEndless ? `야근 ${S.day}일` : `D-${cfg.daysLeft}`);
+  }
+  const wpList = Array.isArray(S.wantedPosters) && S.wantedPosters.length
+    ? S.wantedPosters
+    : (S.wantedPoster ? [S.wantedPoster] : []);
+  const edicts = getActiveEdicts(S.day, mode, S.crackdownRegion, wpList);
+  edList.replaceChildren();
+  for (const e of edicts) {
+    const card = makeEl('div', `pc-card${e.isNew ? ' is-new' : ''}`);
+    const top = makeEl('div', 'pc-card-top');
+    top.appendChild(makeEl('span', '', `[${e.tag}] ${e.title}`));
+    card.appendChild(top);
+    card.appendChild(makeEl('div', '', e.desc));
+    edList.appendChild(card);
+  }
+  const ledger = Array.isArray(S.dayLedger) ? S.dayLedger : [];
+  if ($('pcLedgerCount')) $('pcLedgerCount').textContent = `${ledger.length}명`;
+  lgList.replaceChildren();
+  if (!ledger.length) {
+    lgList.appendChild(makeEl('div', 'pc-card', i18nT('pcEmptyLedger')));
+  } else {
+    for (const row of ledger) {
+      const card = makeEl('div', 'pc-card');
+      const top = makeEl('div', 'pc-card-top');
+      top.appendChild(makeEl('span', '', `${row.name} (${row.age})`));
+      top.appendChild(makeEl('span', 'ledger-code', `#${row.sealCode}`));
+      card.appendChild(top);
+      card.appendChild(makeEl('div', '', `${row.region} · ${row.statusNote}`));
+      lgList.appendChild(card);
+    }
+  }
+  const wSec = $('pcWantedSection');
+  const wList = $('pcWantedList');
+  if (wSec && wList) {
+    if (wpList.length > 0) {
+      wSec.style.display = 'flex';
+      wList.replaceChildren();
+      wpList.forEach((wp) => {
+        const wc = makeEl('div', 'wanted-card');
+        const body = makeEl('div', 'wanted-body');
+        const img = makeEl('img', 'wanted-portrait');
+        img.src = `./assets/char_${wp.archetype}_surface.webp`;
+        img.alt = wp.alias;
+        body.appendChild(img);
+        const meta = makeEl('div', 'wanted-meta');
+        const r1 = makeEl('div', '');
+        r1.appendChild(makeEl('b', '', '가명'));
+        r1.appendChild(document.createTextNode(wp.alias));
+        const r2 = makeEl('div', '');
+        r2.appendChild(makeEl('b', '', '특징'));
+        r2.appendChild(document.createTextNode(wp.feature));
+        meta.appendChild(r1);
+        meta.appendChild(r2);
+        body.appendChild(meta);
+        wc.appendChild(body);
+        wList.appendChild(wc);
+      });
+    } else {
+      wSec.style.display = 'none';
+    }
   }
 }
 
@@ -399,6 +470,7 @@ function updateHud() {
 
   $('btnMute').textContent = audio.muted ? '무' : '음';
   updateSpiritHud();
+  syncPcSideDesk();
 }
 
 function openOverlay(id) {
@@ -434,7 +506,7 @@ function openPaywallModal() {
   const preBtn = $('btnPwPreorder');
   if (preBtn) {
     const done = isPreorderChecked();
-    preBtn.textContent = done ? '✓ 얼리버드 ₩3,300 체크 완료' : '출시 얼리버드 ₩3,300 체크';
+    preBtn.textContent = done ? `✓ ${i18nT('paywallNow')} ✓` : i18nT('paywallPreorder');
     preBtn.disabled = false;
   }
   openOverlay('ovPaywall');
@@ -1812,6 +1884,17 @@ function loop(ts) {
   updateSpiritHud();
   requestAnimationFrame(loop);
 }
+document.querySelectorAll('.lang-pill').forEach((btn) => {
+  btn.onclick = () => {
+    setLang(btn.dataset.lang);
+    applyDomTranslations();
+    refreshTitleButtons();
+    syncPcSideDesk();
+    renderer.resize();
+  };
+});
+
+applyDomTranslations();
 applySettings();
 refreshTitleButtons();
 updateHud();
