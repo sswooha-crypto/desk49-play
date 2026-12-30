@@ -525,36 +525,38 @@
       cursor: default;
     }
 
-    /* v2.0 Mortal Phone Transcript Slip (sits cleanly near top booth seam, never overlaps bribe banner or pass card) */
+    /* v2.0 Mortal Phone Transcript Slip (compact top strip so visitor eyes stay visible even on 420x540) */
     .phone-slip {
       position: absolute;
-      top: 30px;
+      top: 4px;
       left: 8px;
       right: 8px;
       display: none;
       flex-direction: column;
-      gap: 3px;
-      padding: 7px 26px 7px 10px;
+      gap: 2px;
+      padding: 5px 24px 5px 9px;
       border-radius: 4px;
       background: rgba(248, 242, 228, 0.97);
       border: 2px solid var(--ink);
       border-left: 5px solid var(--jade);
-      box-shadow: 0 4px 12px rgba(28, 26, 24, 0.38);
+      box-shadow: 0 4px 12px rgba(28, 26, 24, 0.36);
       z-index: 15;
+      cursor: pointer;
     }
 
     .phone-slip.open { display: flex; }
 
     .phone-slip-hdr {
       font-family: var(--font-serif);
-      font-size: 10.5px;
+      font-size: 9.5px;
       font-weight: 900;
       color: var(--jade);
+      line-height: 1.15;
     }
 
     .phone-slip-txt {
-      font-size: 11px;
-      line-height: 1.38;
+      font-size: 10.5px;
+      line-height: 1.3;
       font-weight: 700;
       color: var(--ink);
       word-break: keep-all;
@@ -811,37 +813,44 @@
       border-radius: 2px;
     }
 
-    /* v2.1 3-Choice Evidence Interrogation Popover */
+    /* v2.1/v2.4 Horizontal 3-Chip Evidence Interrogation Strip (never obscures pass card text, ID photo, or seal!) */
     .interrogate-pop {
       position: absolute;
+      left: 8px;
       right: 8px;
-      bottom: 6px;
-      width: min(226px, calc(100% - 16px));
+      bottom: 5px;
       display: none;
       flex-direction: column;
       gap: 4px;
-      padding: 7px 8px;
+      padding: 5px 7px 6px;
       border-radius: 4px;
-      background: var(--hanji-light);
+      background: rgba(248, 242, 228, 0.98);
       border: 2px solid var(--ink);
-      border-top: 4px solid var(--seal-red);
-      box-shadow: 0 6px 16px rgba(28, 26, 24, 0.45);
+      border-top: 3px solid var(--seal-red);
+      box-shadow: 0 6px 14px rgba(28, 26, 24, 0.42);
       z-index: 18;
     }
 
-    .interrogate-pop.open { display: flex; }
+    .interrogate-pop.open { display: flex; animation: ipopSlideUp 0.14s cubic-bezier(0.22, 1, 0.36, 1); }
 
-    /* Raise interrogation popover above bribe banner when bribe is visible */
-    .stage-wrap.has-bribe .interrogate-pop { bottom: 64px; }
+    /* Raise interrogation strip cleanly above bribe banner when bribe is visible */
+    .stage-wrap.has-bribe .interrogate-pop { bottom: 60px; }
 
     .ipop-hdr {
       display: flex;
       align-items: center;
       justify-content: space-between;
       font-family: var(--font-serif);
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 900;
       color: var(--seal-red);
+      line-height: 1.1;
+    }
+
+    .ipop-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
     }
 
     .ipop-close {
@@ -852,25 +861,91 @@
       font-weight: 900;
       cursor: pointer;
       line-height: 1;
+      padding: 0 2px;
     }
 
     .ipop-btn {
       width: 100%;
-      text-align: left;
-      padding: 6px 8px;
+      text-align: center;
+      padding: 6px 4px;
       border-radius: 3px;
       border: 1.5px solid var(--ink);
       background: var(--hanji);
       color: var(--ink);
-      font-size: 11px;
-      font-weight: 800;
+      font-size: 10.5px;
+      font-weight: 900;
       cursor: pointer;
       word-break: keep-all;
+      white-space: nowrap;
+      box-shadow: 0 2px 0 var(--wood-border);
+      transition: transform 0.08s ease, background 0.12s ease;
     }
 
-    .ipop-btn:hover, .ipop-btn:active {
+    .ipop-btn:hover {
       background: var(--desk);
       color: var(--hanji-light);
+    }
+
+    .ipop-btn:active {
+      transform: translateY(1.5px);
+      box-shadow: 0 0.5px 0 var(--wood-border);
+    }
+
+    /* v2.4 Streak Combo Ribbon (top-left inside booth, pops on 2+ streak) */
+    .streak-pill {
+      position: absolute;
+      top: 5px;
+      left: 8px;
+      display: none;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 3px;
+      background: var(--hanji-light);
+      border: 1.8px solid var(--ink);
+      color: var(--brass);
+      font-family: var(--font-serif);
+      font-size: 10px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 2px 5px rgba(28, 26, 24, 0.30);
+      pointer-events: none;
+      z-index: 9;
+    }
+
+    .streak-pill.show { display: inline-flex; }
+    .streak-pill.hot { background: var(--jade); color: var(--hanji-light); border-color: var(--ink); }
+    .streak-pill.fire { background: var(--seal-red); color: var(--hanji-light); border-color: var(--ink); }
+    .streak-pill.pop { animation: streakPop 0.28s cubic-bezier(0.22, 1.4, 0.36, 1); }
+
+    @keyframes ipopSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes streakPop {
+      0% { transform: scale(0.8); }
+      55% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes paperUnfold {
+      0% { opacity: 0; transform: scale(0.94) rotate(-1.2deg); }
+      65% { opacity: 1; transform: scale(1.01) rotate(0.3deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes sealStampPop {
+      0% { opacity: 0; transform: scale(1.8) rotate(-8deg); }
+      70% { opacity: 1; transform: scale(0.94) rotate(1deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    #ovNewspaper.open .newspaper-sheet { animation: paperUnfold 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+    #ovNewspaper.open .news-banner { animation: sealStampPop 0.32s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    button:focus-visible {
+      outline: 2.5px solid var(--brass);
+      outline-offset: 2px;
     }
 
     /* v2.2 Morning Newspaper Front-Page Modal (저승일보) */
@@ -1683,8 +1758,12 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .stamp-btn.tutorial-focus { animation: none; }
-      .bail-fill, .spirit-fill, .toast { transition: none; }
+      .stamp-btn.tutorial-focus,
+      .interrogate-pop.open,
+      .streak-pill.pop,
+      #ovNewspaper.open .newspaper-sheet,
+      #ovNewspaper.open .news-banner { animation: none; }
+      .bail-fill, .spirit-fill, .toast, .ipop-btn { transition: none; }
     }
 
     /* ===== Compact Height (420×540) Safe-Area Rules ===== */
@@ -1759,7 +1838,9 @@
 
       <div class="toast" id="toast"></div>
 
-      <div class="phone-slip" id="phoneSlip" role="status" aria-live="polite">
+      <div class="streak-pill" id="hudStreak" aria-live="polite">연속 0</div>
+
+      <div class="phone-slip" id="phoneSlip" role="status" aria-live="polite" title="눌러서 즉시 보기">
         <div class="phone-slip-hdr" id="phoneSlipHdr">이승 확인 전화</div>
         <div class="phone-slip-txt" id="phoneSlipTxt"></div>
         <button class="phone-slip-close" id="btnClosePhone" aria-label="녹취 닫기">×</button>
@@ -1770,9 +1851,11 @@
           <span>들이밀 근거 선택</span>
           <button class="ipop-close" id="btnCloseIpop" aria-label="추궁 닫기">×</button>
         </div>
-        <button class="ipop-btn" id="btnIqFace" data-ev="face">① 얼굴·외모 모순 추궁</button>
-        <button class="ipop-btn" id="btnIqLedger" data-ev="ledger">② 명부·코드 불일치 추궁</button>
-        <button class="ipop-btn" id="btnIqPhone" data-ev="phone">③ 심박·전화 증언 추궁</button>
+        <div class="ipop-row">
+          <button class="ipop-btn" id="btnIqFace" data-ev="face" title="얼굴·외모 모순 추궁">① 얼굴</button>
+          <button class="ipop-btn" id="btnIqLedger" data-ev="ledger" title="명부·코드 불일치 추궁">② 명부·코드</button>
+          <button class="ipop-btn" id="btnIqPhone" data-ev="phone" title="심박·전화 증언 추궁">③ 심박·전화</button>
+        </div>
       </div>
 
       <div class="bribe-banner" id="bribeBanner">
@@ -1857,7 +1940,7 @@
       <div class="clipboard">
         <div class="panel-hdr">
           <h2 class="panel-title" id="sumTitle">1일차 마감 정산</h2>
-          <span class="day-tag" id="sumDaysLeft">D-6</span>
+          <span class="day-tag" id="sumDaysLeft">D-9</span>
         </div>
         <div class="sum-bail">
           <div class="sum-bail-top">
@@ -1976,7 +2059,7 @@
         </div>
         <div class="meta-box" id="codexMeta"></div>
         <div style="font-size:11px;line-height:1.5;color:var(--ink);background:var(--hanji-light);border:1.5px solid var(--wood-border);border-radius:3px;padding:8px 9px;">
-          <b style="color:var(--seal-red);font-family:var(--font-serif);">v2.2 10일 캠페인 · 저승일보 · 6종 엔딩 규칙:</b><br/>
+          <b style="color:var(--seal-red);font-family:var(--font-serif);">v2.4 10일 캠페인 · 저승일보 · 6종 엔딩 규칙:</b><br/>
           · <b>10일 캠페인</b>: 1막 목표 <b>2,400냥</b> / 2막 <b>3,400냥</b> (10일차 최종 흑천마)<br/>
           · <b>저승일보 1면</b>: 매일 아침 어제 실제 판정·딜레마 결과가 호외 헤드라인으로 발행됩니다.<br/>
           · <b>도덕 딜레마(7·8일차)</b>: 7일차 가장 김성호(법/온정) · 8일차 내부 고발자 이정직(보호/본청 수용) 선택으로 6종 엔딩 분기.<br/>
@@ -2050,7 +2133,7 @@
           </div>
         </div>
         <div class="setting-desc" style="text-align:center;">
-          버전 v2.3.0 · 오프라인 완결판 · 모든 데이터는 이 기기(localStorage)에만 저장됩니다.
+          버전 v2.4.0 · 오프라인 완결판 · 모든 데이터는 이 기기(localStorage)에만 저장됩니다.
         </div>
       </div>
     </section>

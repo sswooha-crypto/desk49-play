@@ -73,12 +73,18 @@ function wrapText(ctx, text, maxW, maxLines = 2) {
   return lines.slice(0, maxLines);
 }
 
-function loadImg(src) {
+function loadImg(src, retries = 1) {
   return new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    img.onerror = () => {
+      if (retries > 0) {
+        setTimeout(() => loadImg(src, retries - 1).then(resolve), 180);
+      } else {
+        resolve(null);
+      }
+    };
     img.src = src;
   });
 }
@@ -109,6 +115,7 @@ export class DeskRenderer {
     onLurkerFocus = null,
     onLurkerReveal = null,
     onFakePulseGlitch = null,
+    onZoneLock = null,
   } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -119,6 +126,7 @@ export class DeskRenderer {
     this.onLurkerFocus = onLurkerFocus;
     this.onLurkerReveal = onLurkerReveal;
     this.onFakePulseGlitch = onFakePulseGlitch;
+    this.onZoneLock = onZoneLock;
 
     this.w = 360;
     this.h = 540;
@@ -169,6 +177,8 @@ export class DeskRenderer {
     this.sonarRings = [];
     this.floatingNotes = [];
     this._lastBellKey = null;
+    this._lastZoneKey = null;
+    this.phoneOpen = false;
     this.reduceShake = false;
 
     // Pre-allocated rising ink-bleed wisps for revealed demons inside Upgyeongdae mirror (neutral ink only)
@@ -351,6 +361,8 @@ export class DeskRenderer {
     this.blinkTimer = 1.55 + Math.random() * 1.8;
     this.blinkT = -1;
     this._lastBellKey = null;
+    this._lastZoneKey = null;
+    this.phoneOpen = false;
     this.sonarRings = [];
     this.floatingNotes = [];
     if (!this.dragging) {
@@ -408,7 +420,23 @@ export class DeskRenderer {
     this._checkZones();
   }
 
-  triggerStamp(verdictId, noteText, isCorrect, { isBossDefeated = false } = {}) {
+  setPhoneOpen(flag) {
+    this.phoneOpen = !!flag;
+  }
+
+  pushFloatingNote(text, sub = '', col = PALETTE.jade, yOffset = 0, dur = 1.15) {
+    const L = this.layout;
+    this.floatingNotes.push({
+      text,
+      sub,
+      col,
+      y: L.sillY + 12 + yOffset,
+      t: 0,
+      dur,
+    });
+  }
+
+  triggerStamp(verdictId, noteText, isCorrect, { isBossDefeated = false, rewardText = '', streak = 0 } = {}) {
     const v = VERDICTS[verdictId] || VERDICTS.hell;
     const L = this.layout;
     const sx = L.cardX + Math.round(L.cardW * 0.46);
@@ -418,20 +446,24 @@ export class DeskRenderer {
       text: isBossDefeated ? '영수증 확정' : v.stampText,
       col: isBossDefeated ? PALETTE.jade : v.col,
       t: 0,
-      dur: 0.62,
+      dur: 0.68,
       hitDone: false,
       x: sx,
       y: sy,
       isCorrect,
     };
-    if (noteText && isCorrect) {
+    if (isCorrect) {
+      const headline = isBossDefeated
+        ? '마왕 처단 · 귀환 승인!'
+        : (streak >= 3 ? `연속 ${streak}명 적중!` : (rewardText || '심판 확정'));
+      const subLine = (isBossDefeated || streak >= 3) ? rewardText : '';
       this.floatingNotes.push({
-        text: isBossDefeated ? '마왕 처단 · 귀환 승인!' : '심판 확정',
-        sub: noteText,
-        col: isBossDefeated ? PALETTE.jade : v.col,
-        y: L.sillY + 12,
+        text: headline,
+        sub: subLine,
+        col: isBossDefeated ? PALETTE.jade : (streak >= 3 ? PALETTE.brass : v.col),
+        y: L.sillY + 10,
         t: 0,
-        dur: 1.25,
+        dur: 1.30,
       });
     }
   }
@@ -518,6 +550,15 @@ export class DeskRenderer {
     if (inFace && this.onScanZone) this.onScanZone('face');
     if (inChest && this.onScanZone) this.onScanZone('chest');
     if (inSeal && this.onScanZone) this.onScanZone('seal');
+
+    // Neutral tactile wood-brass lock cue when entering a new inspection zone (0% answer leak!)
+    const activeZoneKey = inFace ? 'face' : (inChest ? 'chest' : (inSeal ? 'seal' : null));
+    if (activeZoneKey && activeZoneKey !== this._lastZoneKey) {
+      this._lastZoneKey = activeZoneKey;
+      if (this.onZoneLock) this.onZoneLock(activeZoneKey);
+    } else if (!activeZoneKey) {
+      this._lastZoneKey = null;
+    }
 
     const demonRevealed = this.soul.kind === 'demon' && !this.soul.possessedLiving && !this.soul.wantedCulprit && (!this.soul.lurkerDemon || !!this.soul.scan.lurkerRevealed);
     const anomalyHit =
@@ -778,20 +819,32 @@ export class DeskRenderer {
       this._drawWrongCutin(ctx, L, this.wrongCutin);
     }
 
-    // 8. Floating confirmation note
+    // 8. Floating reward & combo confirmation note
     for (const fn of this.floatingNotes) {
       const u = fn.t / fn.dur;
-      const y = fn.y - u * 24;
+      const easeRise = 1 - Math.pow(1 - Math.min(1, u * 1.4), 3);
+      const y = fn.y - easeRise * 28;
+      const popSc = u < 0.14 ? (0.76 + (u / 0.14) * 0.30) : (u < 0.24 ? (1.06 - ((u - 0.14) / 0.10) * 0.06) : 1);
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, u - 0.55) / 0.45);
-      ctx.font = `900 18px ${FONT_SERIF}`;
+      ctx.translate(W / 2, y);
+      ctx.scale(popSc, popSc);
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, u - 0.58) / 0.42);
+      ctx.font = `900 18.5px ${FONT_SERIF}`;
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.strokeStyle = PALETTE.hanjiLight;
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 5.5;
       ctx.lineJoin = 'round';
-      ctx.strokeText(fn.text, W / 2, y);
+      ctx.strokeText(fn.text, 0, 0);
       ctx.fillStyle = fn.col;
-      ctx.fillText(fn.text, W / 2, y);
+      ctx.fillText(fn.text, 0, 0);
+      if (fn.sub) {
+        ctx.font = `900 12.5px ${FONT_SANS}`;
+        ctx.lineWidth = 4;
+        ctx.strokeText(fn.sub, 0, 20);
+        ctx.fillStyle = PALETTE.ink;
+        ctx.fillText(fn.sub, 0, 20);
+      }
       ctx.restore();
     }
 
@@ -831,18 +884,19 @@ export class DeskRenderer {
     const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.1);
     const lGlowAlpha = 0.14 + pulse * 0.08;
     const isAct2 = this.mode === 'act2';
+    const sway = this.reduceShake ? 0 : Math.sin(this.time * 1.15) * 3;
     for (const lx of [W * 0.14, W * 0.86]) {
-      const g = ctx.createRadialGradient(lx, boothBottom * 0.31, 4, lx, boothBottom * 0.31, 46);
+      const g = ctx.createRadialGradient(lx + sway, boothBottom * 0.31, 4, lx + sway, boothBottom * 0.31, 48);
       if (isAct2) {
-        g.addColorStop(0, `rgba(220, 118, 92, ${lGlowAlpha + 0.05})`);
+        g.addColorStop(0, `rgba(220, 118, 92, ${lGlowAlpha + 0.06})`);
         g.addColorStop(1, 'rgba(184, 50, 42, 0)');
       } else {
-        g.addColorStop(0, `rgba(170, 224, 212, ${lGlowAlpha})`);
+        g.addColorStop(0, `rgba(170, 224, 212, ${lGlowAlpha + 0.02})`);
         g.addColorStop(1, 'rgba(42, 111, 104, 0)');
       }
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(lx, boothBottom * 0.31, 46, 0, Math.PI * 2);
+      ctx.arc(lx + sway, boothBottom * 0.31, 48, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -1387,7 +1441,8 @@ export class DeskRenderer {
 
   _getIdPhotoCanvas(arch) {
     if (this._idPhotoCache[arch]) return this._idPhotoCache[arch];
-    const img = this.assets.chars[arch]?.surface || this.assets.chars.merchant?.surface;
+    // Strict guard: never poison cache with merchant fallback if arch portrait is not loaded yet!
+    const img = this.assets.chars[arch]?.surface;
     if (!img) return null;
     const oc = document.createElement('canvas');
     oc.width = 96;
@@ -1737,17 +1792,24 @@ export class DeskRenderer {
       ctx.fillStyle = PALETTE.hanjiLight;
       ctx.textAlign = 'center';
       ctx.fillText(tag, bx + tw / 2, dotY + 0.5);
-    } else if (!compact) {
-      // v1.3 Neutral scan count ONLY (never light up verified badge early on 1-zone scan!)
+    } else {
+      // Compact neutral cross-check progress strip (0% answer color leak!)
+      const checks = [];
+      if (s.ledgerChecked) checks.push('명부');
+      if (s.phoneCalled) checks.push('전화');
+      if ((s.interrogateCount || 0) > 0) checks.push('추궁');
       ctx.textAlign = 'right';
-      ctx.font = `700 9.5px ${FONT_SANS}`;
-      ctx.fillStyle = PALETTE.woodBorder;
-      const hintTxt = scannedCount > 0
-        ? `감식 기록 ${scannedCount}/3`
-        : (this.mode === 'daily'
-          ? '오늘의 시드 · 사진·거울 대조'
-          : '증명사진·거울 대조');
-      ctx.fillText(hintTxt, cardX + cardW - 14, dotY + 0.5);
+      ctx.font = `800 ${compact ? 8.5 : 9.5}px ${FONT_SANS}`;
+      if (checks.length > 0) {
+        ctx.fillStyle = PALETTE.jade;
+        ctx.fillText(`${checks.join('·')}✓`, cardX + cardW - 14, dotY + 0.5);
+      } else if (!compact) {
+        ctx.fillStyle = PALETTE.woodBorder;
+        const hintTxt = scannedCount > 0
+          ? `감식 ${scannedCount}/3`
+          : (this.mode === 'daily' ? '오늘의 시드 · 교차대조' : '사진·명부·전화 대조');
+        ctx.fillText(hintTxt, cardX + cardW - 14, dotY + 0.5);
+      }
     }
 
     // Official crimson Yama Seal
@@ -1871,6 +1933,18 @@ export class DeskRenderer {
     ctx.arc(0, 0, mr - 1, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
+
+    // Subtle warm bronze zone-lock shimmer when hovering over face/chest/seal (zero answer color leak!)
+    if (this._lastZoneKey && !this.soul.isTutorial) {
+      ctx.save();
+      ctx.strokeStyle = PALETTE.hanjiLight;
+      ctx.globalAlpha = 0.28 + 0.14 * Math.sin(this.time * 7);
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(0, 0, mr + 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // v1.2 Lurker focus neutral bronze resonance ring (NO red spoiler shift, NO text chip!)
     const isLurker = !!this.soul.lurkerDemon;
@@ -2008,7 +2082,11 @@ export class DeskRenderer {
       }
     }
 
-    // Crisp floating step ribbon at top of booth
+    // Crisp floating step ribbon at top of booth (yields cleanly while mortal phone slip is open)
+    if (this.phoneOpen) {
+      ctx.restore();
+      return;
+    }
     const txt = faceDone
       ? '② 악귀 발각! 아래 [지옥행] 도장을 찍으세요!'
       : '① 거울을 얼굴로 끌어 비춰 보세요!';
@@ -2151,24 +2229,34 @@ export class DeskRenderer {
   }
 
   _drawStampSlam(ctx, st) {
-    const p = Math.min(1, st.t / 0.14);
+    const p = Math.min(1, st.t / 0.145);
     let sc;
-    if (p < 0.78) {
-      const k = p / 0.78;
-      sc = 1.9 - 0.96 * (k * k);
+    let rot;
+    if (p < 0.74) {
+      const k = p / 0.74;
+      sc = 1.98 - 1.08 * (k * k);
+      rot = -0.25 + 0.11 * k;
     } else {
-      const k = (p - 0.78) / 0.22;
-      sc = 0.94 + 0.06 * Math.sin(k * Math.PI * 0.5);
+      const k = (p - 0.74) / 0.26;
+      sc = 0.90 + 0.10 * Math.sin(k * Math.PI * 0.5);
+      rot = -0.14 - 0.02 * Math.sin(k * Math.PI);
     }
-    const alpha = Math.min(1, p * 2.6);
+    const alpha = Math.min(1, p * 2.8);
     ctx.save();
     ctx.translate(st.x, st.y);
-    ctx.rotate(-0.16);
+    ctx.rotate(rot);
     ctx.scale(sc, sc);
     ctx.globalAlpha = alpha;
 
+    // Subtle crisp ink imprint shadow on impact
+    if (st.hitDone) {
+      ctx.fillStyle = 'rgba(28, 26, 24, 0.14)';
+      roundRectPath(ctx, -72, -26, 148, 58, 6);
+      ctx.fill();
+    }
+
     roundRectPath(ctx, -74, -29, 148, 58, 6);
-    ctx.fillStyle = 'rgba(239, 229, 206, 0.92)';
+    ctx.fillStyle = 'rgba(239, 229, 206, 0.94)';
     ctx.fill();
     ctx.strokeStyle = st.col;
     ctx.lineWidth = 5.5;

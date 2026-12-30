@@ -95,10 +95,14 @@ function applySettings() {
 }
 
 let _stampBusy = false;
+let _verdictTimer = null;
+let _phoneTypeTimer = null;
+let _phoneFullText = '';
 let _rushRemaining = 0;
 let _rushUid = null;
 let _toastTimer = null;
 let _briefTimer = null;
+let _lastStreakShown = 0;
 let _lastReportUrl = '';
 let _midReportMode = false;
 let _bgmPausedByVis = false;
@@ -160,7 +164,18 @@ const renderer = new DeskRenderer(canvas, {
       triggerHaptic([10]);
     }
   },
+  onZoneLock: () => {
+    audio.zoneLock();
+    triggerHaptic([4]);
+  },
 });
+
+function clearToast() {
+  clearTimeout(_toastTimer);
+  _toastTimer = null;
+  const el = $('toast');
+  if (el) el.classList.remove('show');
+}
 
 function showToast(msg, tone = '', { belowPlacard = false, durationMs = 2200 } = {}) {
   const el = $('toast');
@@ -311,11 +326,28 @@ function updateHud() {
   $('edictTag').textContent = mode === 'daily'
     ? '오늘'
     : (cfg.isEndless ? '야근' : (mode === 'act2' ? '2막' : `D-${cfg.daysLeft}`));
+  const wpCount = Array.isArray(S.wantedPosters) ? S.wantedPosters.length : (S.wantedPoster ? 1 : 0);
   const edExtras = [];
   if (S.crackdownRegion) edExtras.push(`단속:${S.crackdownRegion}`);
-  if (S.wantedPoster) edExtras.push('수배전단');
+  if (wpCount > 0) edExtras.push(wpCount >= 2 ? `수배전단 ${wpCount}` : '수배전단');
   const edSuffix = edExtras.length ? ` · ${edExtras.join(' · ')}` : ` — ${cfg.shortRule}`;
   $('edictTxt').textContent = `${cfg.title}${edSuffix}`;
+
+  const streakEl = $('hudStreak');
+  if (streakEl) {
+    const st = S.streak || 0;
+    const showSt = st >= 2 && S.phase === 'playing' && !$('phoneSlip')?.classList.contains('open');
+    streakEl.classList.toggle('show', showSt);
+    streakEl.classList.toggle('hot', st >= 3 && st < 6);
+    streakEl.classList.toggle('fire', st >= 6);
+    streakEl.textContent = `연속 ${st}`;
+    if (showSt && st > _lastStreakShown) {
+      streakEl.classList.remove('pop');
+      void streakEl.offsetWidth;
+      streakEl.classList.add('pop');
+    }
+    _lastStreakShown = st;
+  }
 
   const hideTutBribe = soul?.isTutorial && !soul.scan.face;
   const bribeEl = $('bribeBanner');
@@ -344,7 +376,9 @@ function updateHud() {
   if (lBtn) {
     lBtn.disabled = !canUseTool;
     lBtn.classList.toggle('checked', !!soul?.ledgerChecked);
-    lBtn.textContent = S.wantedPoster ? (soul?.wantedChecked ? '수배✓' : '명부·수배') : (soul?.ledgerChecked ? '명부✓' : '명부');
+    lBtn.textContent = wpCount > 0
+      ? (soul?.wantedChecked ? '수배✓' : (wpCount >= 2 ? '명부·수배2' : '명부·수배'))
+      : (soul?.ledgerChecked ? '명부✓' : '명부');
   }
   if (pBtn) {
     pBtn.disabled = !canUseTool;
@@ -381,7 +415,8 @@ function openNewspaperModal() {
   hidePhoneSlip();
   hideInterrogatePop();
   audio.unlock();
-  audio.ledgerFlip();
+  audio.newspaperOpen();
+  triggerHaptic([14, 20]);
   $('newsMeta').textContent = `제${np.issueNo}호 · ${np.dateLabel}`;
   $('newsBanner').textContent = np.banner;
   $('newsHeadline').textContent = np.headline;
@@ -395,9 +430,22 @@ function openNewspaperModal() {
   return true;
 }
 
+function finishPhoneTypewriter() {
+  clearInterval(_phoneTypeTimer);
+  _phoneTypeTimer = null;
+  if (_phoneFullText && $('phoneSlipTxt')) {
+    $('phoneSlipTxt').textContent = _phoneFullText;
+  }
+}
+
 function hidePhoneSlip() {
+  clearInterval(_phoneTypeTimer);
+  _phoneTypeTimer = null;
+  _phoneFullText = '';
   const slip = $('phoneSlip');
   if (slip) slip.classList.remove('open');
+  renderer.setPhoneOpen(false);
+  updateHud();
 }
 
 function hideInterrogatePop() {
@@ -546,18 +594,41 @@ function handlePhoneCall() {
   const soul = getCurrentSoul(S);
   if (!soul) return;
   hideDayBriefing();
+  hideInterrogatePop();
+  $('toast').classList.remove('show');
   audio.unlock();
   const res = callMortalPhone(S);
   if (!res.ok) return;
+  const fullLine = `"${res.line}"`;
+  _phoneFullText = fullLine;
+  clearInterval(_phoneTypeTimer);
+  $('phoneSlipHdr').textContent = `이승 확인 전화 · ${res.callee}`;
+  $('phoneSlip').classList.add('open');
+  renderer.setPhoneOpen(true);
+
   if (!res.alreadyCalled) {
     audio.phoneCall();
     triggerHaptic([14, 24, 14]);
+    let pos = 0;
+    $('phoneSlipTxt').textContent = '';
+    const reduce = !!SETTINGS.reduceShake;
+    if (reduce) {
+      $('phoneSlipTxt').textContent = fullLine;
+    } else {
+      _phoneTypeTimer = setInterval(() => {
+        pos = Math.min(fullLine.length, pos + 2);
+        $('phoneSlipTxt').textContent = fullLine.slice(0, pos);
+        if (pos % 4 === 0) audio.phoneTypeTick();
+        if (pos >= fullLine.length) {
+          clearInterval(_phoneTypeTimer);
+          _phoneTypeTimer = null;
+        }
+      }, 24);
+    }
   } else {
     audio.ledgerFlip();
+    $('phoneSlipTxt').textContent = fullLine;
   }
-  $('phoneSlipHdr').textContent = `이승 확인 전화 · ${res.callee}`;
-  $('phoneSlipTxt').textContent = `"${res.line}"`;
-  $('phoneSlip').classList.add('open');
   saveGame(S);
   updateHud();
 }
@@ -624,6 +695,7 @@ function loadCurrentSoulToCanvas({ skipInspector = false } = {}) {
   const bp = getBailProgress(S);
   _rushRemaining = soul.rushTimerSec || 0;
   _rushUid = soul.rushTimerSec > 0 ? soul.uid : null;
+  audio.resetRushTick();
   renderer.setSoul(soul, {
     day: S.day,
     mode: S.mode || 'act1',
@@ -934,7 +1006,9 @@ function triggerRushTimeout() {
   showToast(res.note, 'bad');
   saveGame(S);
   updateHud();
-  setTimeout(() => {
+  clearTimeout(_verdictTimer);
+  _verdictTimer = setTimeout(() => {
+    _verdictTimer = null;
     _stampBusy = false;
     if (res.ending) {
       audio.dayClear();
@@ -978,6 +1052,12 @@ function handleVerdict(verdictId, { force = false } = {}) {
   audio.stampSlam(verdictId);
   triggerHaptic(res.outcome === 'wrong' ? [35, 30, 50] : [18]);
 
+  let rewardText = '';
+  const mPay = String(res.note || '').match(/([+\-]\d+냥)/);
+  if (mPay) rewardText = mPay[1];
+  if (String(res.note || '').includes('수배')) rewardText = rewardText ? `수배 검거 ${rewardText}` : '수배 검거!';
+  else if (String(res.note || '').includes('교차')) rewardText = rewardText ? `교차감식 ${rewardText}` : '교차감식!';
+
   let delayMs = res.isBossDefeated ? 1050 : 620;
   if (res.outcome === 'wrong') {
     delayMs = 1150;
@@ -987,18 +1067,20 @@ function handleVerdict(verdictId, { force = false } = {}) {
     else audio.judgeWrong();
     showToast(res.note, 'bad', { durationMs: 3600 });
   } else if (res.edictFine > 0) {
-    renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated });
+    renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated, rewardText: `벌금 -${res.edictFine}냥`, streak: S.streak || 0 });
     audio.edictFine();
     showToast(res.note, 'bad', { durationMs: 3400 });
   } else {
-    renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated });
-    audio.judgeOk();
+    renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated, rewardText, streak: S.streak || 0 });
+    audio.judgeOk(S.streak || 1);
     showToast(res.note, res.outcome === 'bribed_pass' ? '' : 'good');
   }
 
   saveGame(S);
 
-  setTimeout(() => {
+  clearTimeout(_verdictTimer);
+  _verdictTimer = setTimeout(() => {
+    _verdictTimer = null;
     _stampBusy = false;
     if (res.ending) {
       audio.dayClear();
@@ -1029,7 +1111,8 @@ $('tabLedger').onclick = () => switchLedgerTab('ledger');
 $('tabWanted').onclick = () => switchLedgerTab('wanted');
 $('btnCloseLedger').onclick = () => $('ovLedger').classList.remove('open');
 $('btnPhone').onclick = handlePhoneCall;
-$('btnClosePhone').onclick = hidePhoneSlip;
+$('btnClosePhone').onclick = (ev) => { ev.stopPropagation(); hidePhoneSlip(); };
+$('phoneSlip').onclick = finishPhoneTypewriter;
 
 $('edictBar').onclick = openEdictsModal;
 $('btnCloseEdicts').onclick = () => $('ovEdicts').classList.remove('open');
@@ -1055,6 +1138,16 @@ $('btnBribeRefuse').onclick = () => {
 };
 
 function startRun({ mode = 'act1', dateKey = null, skipInitialLoad = false } = {}) {
+  clearTimeout(_verdictTimer);
+  _verdictTimer = null;
+  _stampBusy = false;
+  _rushRemaining = 0;
+  _rushUid = null;
+  _lastStreakShown = 0;
+  hidePhoneSlip();
+  hideInterrogatePop();
+  clearToast();
+  audio.resetRushTick();
   audio.unlock();
   META = loadMeta();
   const resolvedKey = mode === 'daily' ? String(dateKey || getTodayDateKey()) : null;
@@ -1079,7 +1172,7 @@ $('btnStartNew').onclick = () => startRun({ mode: 'act1' });
 $('btnRestart').onclick = () => startRun({ mode: 'act1' });
 $('btnStartAct2').onclick = () => {
   if (!getMetaBonuses(META).act2Unlocked) {
-    showToast('1막 7일 엔딩을 완주하면 해금됩니다', '');
+    showToast('1막 10일 엔딩을 완주하면 해금됩니다', '');
     return;
   }
   startRun({ mode: 'act2' });
@@ -1104,6 +1197,7 @@ $('btnContinue').onclick = () => {
 };
 
 $('btnNextDay').onclick = () => {
+  clearToast();
   audio.unlock();
   startDay(S, S.day + 1);
   saveGame(S);
@@ -1257,11 +1351,18 @@ function disarmResetButtons() {
 }
 
 function resetRunOnly() {
+  clearTimeout(_verdictTimer);
+  _verdictTimer = null;
   clearSavedRun();
+  hidePhoneSlip();
+  hideInterrogatePop();
+  clearToast();
+  audio.resetRushTick();
   S = createInitialState(undefined, META, { mode: 'act1' });
   _rushRemaining = 0;
   _rushUid = null;
   _stampBusy = false;
+  _lastStreakShown = 0;
   renderer.setSoul(null);
   $('btnContinue').style.display = 'none';
   disarmResetButtons();
@@ -1272,12 +1373,19 @@ function resetRunOnly() {
 }
 
 function resetAllData() {
+  clearTimeout(_verdictTimer);
+  _verdictTimer = null;
   clearAllProgress();
+  hidePhoneSlip();
+  hideInterrogatePop();
+  clearToast();
+  audio.resetRushTick();
   META = createInitialMeta();
   S = createInitialState(undefined, META, { mode: 'act1' });
   _rushRemaining = 0;
   _rushUid = null;
   _stampBusy = false;
+  _lastStreakShown = 0;
   renderer.setSoul(null);
   $('btnContinue').style.display = 'none';
   disarmResetButtons();
@@ -1512,7 +1620,7 @@ window.__desk49 = {
     updateHud();
   },
   openWanted: () => openLedgerModal('wanted'),
-  getActiveEdicts: () => getActiveEdicts(S.day, S.mode || 'act1', S.crackdownRegion, S.wantedPoster),
+  getActiveEdicts: () => getActiveEdicts(S.day, S.mode || 'act1', S.crackdownRegion, S.wantedPosters?.length ? S.wantedPosters : S.wantedPoster),
   openLedger: () => openLedgerModal('ledger'),
   closeLedger: () => $('ovLedger').classList.remove('open'),
   callPhone: handlePhoneCall,
@@ -1547,7 +1655,7 @@ window.__desk49 = {
   },
   jumpToAct2Boss: () => {
     startRun({ mode: 'act2', skipInitialLoad: true });
-    startDay(S, 7);
+    startDay(S, TOTAL_DAYS);
     S.queueIdx = S.queue.length - 1;
     hideDayBriefing();
     closeOverlays();
@@ -1575,7 +1683,7 @@ window.__desk49 = {
     updateHud();
   },
   jumpToBoss: () => {
-    startDay(S, 7);
+    startDay(S, TOTAL_DAYS);
     S.queueIdx = S.queue.length - 1;
     closeOverlays();
     renderer.resize();
@@ -1607,6 +1715,9 @@ function loop(ts) {
   if (soul && soul.rushTimerSec > 0 && _rushUid === soul.uid && !_stampBusy && S.phase === 'playing' && !anyOverlayOpen() && !briefingOpen && !renderer.wrongCutin) {
     _rushRemaining = Math.max(0, _rushRemaining - dt);
     renderer.setRushRemaining(_rushRemaining);
+    if (_rushRemaining > 0 && _rushRemaining <= 5.0) {
+      audio.rushTick(Math.ceil(_rushRemaining));
+    }
     if (_rushRemaining <= 0) triggerRushTimeout();
   }
 
