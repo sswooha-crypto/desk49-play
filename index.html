@@ -943,6 +943,75 @@
     #ovNewspaper.open .newspaper-sheet { animation: paperUnfold 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
     #ovNewspaper.open .news-banner { animation: sealStampPop 0.32s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
+    /* Free-Trial Day 3 -> Full Version Unlock Gate */
+    .paywall-hero {
+      background: var(--hanji-light);
+      border: 2px solid var(--ink);
+      border-top: 5px solid var(--seal-red);
+      border-radius: 4px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .paywall-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .paywall-price-now {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--seal-red);
+    }
+
+    .paywall-price-reg {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--wood-border);
+      text-decoration: line-through;
+    }
+
+    .paywall-badge {
+      padding: 1px 6px;
+      border-radius: 2px;
+      background: var(--jade);
+      color: var(--hanji-light);
+      font-size: 10px;
+      font-weight: 900;
+    }
+
+    .paywall-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 11.5px;
+      line-height: 1.48;
+      font-weight: 700;
+      color: var(--ink);
+      word-break: keep-all;
+    }
+
+    .paywall-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .paywall-stat {
+      background: var(--hanji);
+      border: 1.5px solid var(--wood-border);
+      border-radius: 3px;
+      padding: 6px 4px;
+      text-align: center;
+    }
+
+    .paywall-stat-k { font-size: 9.5px; font-weight: 800; color: var(--wood-border); }
+    .paywall-stat-v { font-size: 14px; font-weight: 900; color: var(--ink); margin-top: 1px; }
+
     button:focus-visible {
       outline: 2.5px solid var(--brass);
       outline-offset: 2px;
@@ -1998,6 +2067,41 @@
           <div class="ins-speech" id="insSpeech"></div>
         </div>
         <div class="ins-choices" id="insChoices"></div>
+      </div>
+    </section>
+
+    <!-- Free-Trial Day 3 -> Full Version Unlock / Early-Bird Preorder Modal -->
+    <section class="overlay" id="ovPaywall" role="dialog" aria-modal="true" aria-labelledby="paywallTitle">
+      <div class="clipboard">
+        <div class="panel-hdr">
+          <h2 class="panel-title" id="paywallTitle">무료 체험 3일차 완주!</h2>
+          <span class="day-tag act2">정식판 예고</span>
+        </div>
+        <div class="paywall-stats" id="paywallStats"></div>
+        <div class="paywall-hero">
+          <div class="paywall-price-row">
+            <span class="paywall-price-now">₩3,300</span>
+            <span class="paywall-price-reg">정가 ₩4,900</span>
+            <span class="paywall-badge">72시간 얼리버드</span>
+          </div>
+          <ul class="paywall-list">
+            <li><strong>한 번 구매 시 평생 무료 업데이트</strong> (신규 사건·시즌2·엔딩 추가 포함)</li>
+            <li>뽑기·월정액·강제 전면광고 <strong>0%</strong> (무료 유저 선택형 보상 광고만)</li>
+            <li>잠긴 구간: <strong>4일차 수배 전단</strong> · <strong>5일차 염라 감사관</strong> · <strong>7~8일차 도덕 딜레마</strong> · <strong>10일차 흑천마</strong> · <strong>2막 특별창구</strong> · <strong>6종 엔딩</strong></li>
+          </ul>
+        </div>
+        <button class="btn-primary" id="btnPwPreorder">출시 얼리버드 ₩3,300 체크</button>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btnPwShare" style="flex:1;font-size:12px;padding:9px 6px;">결과 복사 (댓글 도전)</button>
+          <button class="btn-secondary" id="btnPwDaily" style="flex:1;font-size:12px;padding:9px 6px;background:var(--jade);color:var(--hanji-light);border-color:var(--ink);">오늘의 창구 (무료)</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btnPwBuyFull" style="flex:1;font-size:11.5px;padding:8px;">정식판 열기 (출시 후 결제)</button>
+          <button class="btn-secondary" id="btnPwBackTitle" style="flex:0.75;font-size:11.5px;padding:8px;">처음으로</button>
+        </div>
+        <div style="text-align:center;font-size:10.5px;font-weight:700;color:var(--wood-border);word-break:keep-all;">
+          <a href="./promo.html#launch-offer" style="color:var(--seal-red);font-weight:900;text-decoration:underline;">정식판 소개·로드맵</a> · 1~3일차와 오늘의 창구는 계속 무료입니다.
+        </div>
       </div>
     </section>
 

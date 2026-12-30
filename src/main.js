@@ -18,6 +18,11 @@ import {
 import { DeskAudio } from './audio.js';
 import { DeskRenderer } from './renderer.js';
 import { generateReportCardDataUrl } from './report_card.js';
+import {
+  DEMO_MAX_DAY, canAdvanceToDay, isFullUnlocked, setSessionFullUnlock,
+  isPreorderChecked, markPreorderChecked, purchaseFullUnlock,
+  trackFunnelEvent, getFunnelSnapshot,
+} from './monetization.js';
 
 const audio = new DeskAudio();
 const canvas = document.getElementById('deskCanvas');
@@ -219,7 +224,7 @@ function pulseInkpad() {
 }
 
 function anyOverlayOpen() {
-  return ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts', 'ovNewspaper'].some((id) => $(id).classList.contains('open'));
+  return ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts', 'ovNewspaper', 'ovPaywall'].some((id) => $(id).classList.contains('open'));
 }
 
 function updateSpiritHud() {
@@ -397,15 +402,42 @@ function updateHud() {
 }
 
 function openOverlay(id) {
-  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts', 'ovNewspaper'].forEach((k) => {
+  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts', 'ovNewspaper', 'ovPaywall'].forEach((k) => {
     $(k).classList.toggle('open', k === id);
   });
 }
 
 function closeOverlays() {
-  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts', 'ovNewspaper'].forEach((k) => {
+  ['ovTitle', 'ovSummary', 'ovEnding', 'ovCodex', 'ovInspector', 'ovSettings', 'ovLedger', 'ovEdicts', 'ovNewspaper', 'ovPaywall'].forEach((k) => {
     $(k).classList.remove('open');
   });
+}
+
+function openPaywallModal() {
+  hideDayBriefing();
+  hidePhoneSlip();
+  hideInterrogatePop();
+  trackFunnelEvent('paywall_open');
+  const statsEl = $('paywallStats');
+  if (statsEl) {
+    statsEl.replaceChildren();
+    const mk = (k, v) => {
+      const box = makeEl('div', 'paywall-stat');
+      box.appendChild(makeEl('div', 'paywall-stat-k', k));
+      box.appendChild(makeEl('div', 'paywall-stat-v', v));
+      return box;
+    };
+    statsEl.appendChild(mk('판정 정확도', `${getAccuracy(S)}%`));
+    statsEl.appendChild(mk('최고 연속', `${S.bestStreak || 0}명`));
+    statsEl.appendChild(mk('먹튀 검거', `${S.doubleCrosses || 0}회`));
+  }
+  const preBtn = $('btnPwPreorder');
+  if (preBtn) {
+    const done = isPreorderChecked();
+    preBtn.textContent = done ? '✓ 얼리버드 ₩3,300 체크 완료' : '출시 얼리버드 ₩3,300 체크';
+    preBtn.disabled = false;
+  }
+  openOverlay('ovPaywall');
 }
 
 function openNewspaperModal() {
@@ -842,7 +874,10 @@ function renderSummary() {
     row.appendChild(btn);
     upList.appendChild(row);
   }
-  $('btnNextDay').textContent = S.day === TOTAL_DAYS ? '최종 평가 확인' : `${S.day + 1}일차 출근`;
+  const demoGateNext = (S.mode || 'act1') === 'act1' && !isFullUnlocked() && S.day === DEMO_MAX_DAY;
+  $('btnNextDay').textContent = demoGateNext
+    ? '정식판 예고 보기 (4~10일차)'
+    : (S.day === TOTAL_DAYS ? '최종 평가 확인' : `${S.day + 1}일차 출근`);
   openOverlay('ovSummary');
 }
 
@@ -1172,6 +1207,8 @@ function startRun({ mode = 'act1', dateKey = null, skipInitialLoad = false } = {
   } else {
     hideDayBriefing();
   }
+  if (mode === 'daily') trackFunnelEvent('daily_start');
+  else if (mode === 'act1') trackFunnelEvent('day1_start');
   if (!skipInitialLoad) {
     loadCurrentSoulToCanvas({ skipInspector: mode === 'daily' });
   }
@@ -1209,6 +1246,12 @@ $('btnContinue').onclick = () => {
 $('btnNextDay').onclick = () => {
   clearToast();
   audio.unlock();
+  if (!canAdvanceToDay(S.day + 1, S.mode || 'act1')) {
+    trackFunnelEvent('day3_complete');
+    audio.newspaperOpen();
+    openPaywallModal();
+    return;
+  }
   startDay(S, S.day + 1);
   saveGame(S);
   updateHud();
@@ -1219,6 +1262,34 @@ $('btnNextDay').onclick = () => {
   showDayBriefing(getDayConfig(S.day, S.mode || 'act1'), 4000);
   loadCurrentSoulToCanvas();
   updateHud();
+};
+
+$('btnPwPreorder').onclick = () => {
+  markPreorderChecked();
+  audio.bribeClink();
+  const btn = $('btnPwPreorder');
+  if (btn) btn.textContent = '✓ 얼리버드 ₩3,300 체크 완료';
+  showToast('이 기기에 얼리버드 ₩3,300 체크를 저장했습니다! (출시 시 스토어에서 만나요)', 'good', { durationMs: 3200 });
+};
+$('btnPwShare').onclick = handleShareText;
+$('btnPwDaily').onclick = () => startRun({ mode: 'daily', dateKey: getTodayDateKey() });
+$('btnPwBuyFull').onclick = async () => {
+  const res = await purchaseFullUnlock();
+  if (res.ok) {
+    audio.dayClear();
+    showToast('정식판이 열렸습니다! 4일차부터 계속 근무합니다', 'good');
+    startDay(S, S.day + 1);
+    saveGame(S);
+    closeOverlays();
+    loadCurrentSoulToCanvas();
+    updateHud();
+  } else if (res.mode === 'web_upcoming') {
+    showToast('정식판은 곧 스토어(Android/iOS/PC)에 출시됩니다! 무료 [오늘의 창구]도 즐겨 보세요', '', { durationMs: 3200 });
+  }
+};
+$('btnPwBackTitle').onclick = () => {
+  refreshTitleButtons();
+  openOverlay('ovTitle');
 };
 
 $('btnCloseNews').onclick = () => {
@@ -1339,8 +1410,10 @@ async function handleShareText() {
     }
   }
   const ok = await copyTextSafe(text);
+  if (ok) trackFunnelEvent('share_copy');
   flashButtonLabel('btnShareText', ok ? '복사 완료!' : '복사 실패');
-  showToast(ok ? '결과 텍스트 복사 완료!' : '복사에 실패했습니다', ok ? 'good' : 'bad');
+  flashButtonLabel('btnPwShare', ok ? '복사 완료!' : '복사 실패');
+  showToast(ok ? '결과 텍스트 복사 완료! 댓글에 붙여 넣어 보세요' : '복사에 실패했습니다', ok ? 'good' : 'bad');
 }
 
 function disarmResetButtons() {
@@ -1713,6 +1786,10 @@ window.__desk49 = {
   handleVerdict,
   openReport: (mid = false) => renderReportCard(mid),
   openSummary: () => renderSummary(),
+  openPaywall: openPaywallModal,
+  unlockFullForTest: () => { setSessionFullUnlock(true); return isFullUnlocked(); },
+  isFullUnlocked,
+  getFunnel: getFunnelSnapshot,
 };
 
 let _prevTs = performance.now();
