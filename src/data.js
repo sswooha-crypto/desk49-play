@@ -757,10 +757,10 @@ export const DAY1_WRONGED_SPIRIT = {
   sealCode: '4912',
   deathDate: SURFACE_TODAY,
   cause: '억울한 뺑소니 누명 사고',
-  speech: '거울엔 제 얼굴이 무섭게 비친다죠… 그래도 전 죄지은 게 없어요.',
+  speech: '아저씨… 초록불이었는데 갑자기 차가 쳤어요. 제발 제 말 좀 먼저 들어주세요.',
   interrogate: {
-    question: '업경대에 기괴한 본모습이 떴는데, 이승에서 원한을 품고 떠났소?',
-    reply: '신호 지켰는데 술 취한 차가 쳤어요. 억울해서 얼굴만 일그러진 거예요… 명부랑 경찰서에도 물어봐 주세요.',
+    question: '업경대에 기괴한 모습이 비치는데, 원한 말고 지은 죄는 없소?',
+    reply: '신호 지켰는데 술 취한 차가 쳤어요. 억울해서 얼굴만 일그러진 거예요… 명부랑 경찰서에 확인해 주세요.',
   },
   phone: {
     callee: '마포경찰서 당직실',
@@ -789,10 +789,10 @@ export const DAY1_POSSESSED_LIVING = {
   sealCode: '4937',
   deathDate: SURFACE_TODAY,
   cause: '야간 당직 중 급성 심정지',
-  speech: '가슴에 거울 대 보세요, 70 BPM 넘게 똑똑 뛰죠? 빨리 이승으로 돌려보내 줘요.',
+  speech: '허억… 살았다! 겨우 숨 붙어서 내려왔소. 빨리 이승으로 좀 돌려보내 주쇼!',
   interrogate: {
-    question: '심장이 뛰는 분이 왜 영도구청 사망 명부에 확정 기록으로 올라 있소?',
-    reply: '어… 그건 병원이 실수한 거죠! 전화는 뭐 하러 해요, 얼른 송환 도장이나 찍으쇼!',
+    question: '숨은 뛰는데 어째서 영도구청 사망 명부에 확정 기록으로 올라 있소?',
+    reply: '어… 병원이 전산 실수한 거죠! 영안실엔 뭐 하러 전화해요, 얼른 송환 도장이나 찍으쇼!',
   },
   phone: {
     callee: '영도병원 영안실',
@@ -1338,9 +1338,9 @@ const NORMAL_PHONE_LINES = [
   (n, r) => ({ callee: `${r} 주민센터`, line: `오늘 자로 ${n} 씨 사망 신고가 정식 접수됐습니다. 특이사항 없습니다.` }),
 ];
 const WRONGED_SPEECH = [
-  '제 얼굴이 흉하게 비쳐도… 전 진짜 억울하게 떠난 사람입니다.',
-  '억울한 마음이 얼굴에 남았을 뿐, 남에게 해 끼친 적은 없어요.',
-  '거울만 보시고 단정하지 마세요. 명부랑 이승에 꼭 물어봐 주세요.',
+  '저기요… 저 진짜 억울하게 왔어요. 서류부터 좀 봐 주시면 안 될까요?',
+  '남한테 못된 짓 한 적 없는데, 왜 자꾸 쳐다보시는 거예요…',
+  '억울해서 눈도 못 감고 내려왔습니다. 이승에 제 억울함 물어봐 주세요.',
 ];
 const WRONGED_INTERROGATE = [
   { question: '업경대에 기괴한 모습이 비치는데, 원한 말고 지은 죄는 없소?', reply: '누명 쓴 채 억울하게 갔을 뿐입니다. 경찰서나 가족에게 확인해 주십시오.' },
@@ -1351,9 +1351,9 @@ const WRONGED_PHONE_LINES = [
   (n, r) => ({ callee: `${r} 병원 원무과`, line: `${n} 씨는 타인의 실수로 숨진 선량한 분입니다. 오늘 사망 확정 처리됐습니다.` }),
 ];
 const POSSESSED_SPEECH = [
-  '심박이 멀쩡하게 뛰잖아요! 당장 이승송환 도장 찍어 주세요!',
-  '제 심장 소리 들리시죠? 아직 살아 있는 사람이라니까요.',
-  '병원 착오로 여기 온 겁니다. 전화 확인할 시간 없으니 빨리 보내 줘요.',
+  '어휴, 잠깐 기절한 건데 여기까지 왔네요! 빨리 돌려보내 주세요.',
+  '집에 끓이던 찌개 올려두고 왔어요! 숨 붙어 있으니까 얼른 보내 줘요.',
+  '병원 착오로 온 겁니다. 전화 확인할 시간 없으니 송환 도장만 찍어 주쇼!',
 ];
 const POSSESSED_INTERROGATE = [
   { question: '맥박은 일정한데, 어째서 당일 명부엔 사망 확정이라 적혀 있소?', reply: '그, 그건 오진이지! 영안실에 전화해 봤자 괜히 시끄럽기만 할 거요!' },
@@ -1758,7 +1758,7 @@ function avoidAdjacentArchetypes(queue, rng, fixedIndices = new Set()) {
       s.truth.mistakeNote = `선량한 망자 ${s.surface.name}(${s.surface.age})에게 잘못 도장을 찍었습니다.`;
       s.phone = buildPhoneTestimony({ name: s.surface.name, kind: 'normal' }, s.surface.region, false, false, s.uid);
     } else if (s.kind === 'living') {
-      s.truth.mistakeNote = `아직 살아 숨 쉬는 ${s.surface.name}(${s.surface.age})을(를) 잘못 보냈습니다.`;
+      s.truth.mistakeNote = `아직 살아 숨 쉬는 ${s.surface.name}(${s.surface.age})${pickJosa(s.surface.name, '을', '를')} 잘못 보냈습니다.`;
       s.phone = buildPhoneTestimony({ name: s.surface.name, kind: 'living' }, s.surface.region, false, false, s.uid);
     } else if (s.kind === 'forged') {
       s.truth.mistakeNote = `가짜 서류범 ${s.surface.name}(${s.truth.hiddenCrime})에게 감쪽같이 속았습니다.`;

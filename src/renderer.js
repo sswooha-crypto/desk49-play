@@ -169,6 +169,8 @@ export class DeskRenderer {
     this.rushRemaining = 0;
     this.interrogateTwitchT = 0;
     this.interrogateEyeFlashT = 0;
+    this.shockFlashT = 0;
+    this.sweatPersistent = false;
     this._idPhotoCache = {};
     this.blinkTimer = 1.9;
     this.blinkDur = 0.14;
@@ -203,6 +205,13 @@ export class DeskRenderer {
       len: 10 + (i % 5) * 6,
       ang: ((i * 71) % 180) * (Math.PI / 180),
       alpha: 0.05 + (i % 3) * 0.025,
+    }));
+
+    this._rain = Array.from({ length: 18 }, (_, i) => ({
+      x: (i * 0.057 + 0.03) % 1,
+      y: (i * 0.13) % 1,
+      len: 14 + (i % 3) * 7,
+      spd: 1.05 + (i % 4) * 0.22,
     }));
 
     this.assets = {
@@ -358,6 +367,8 @@ export class DeskRenderer {
     this.wrongCutin = null;
     this.interrogateTwitchT = 0;
     this.interrogateEyeFlashT = 0;
+    this.shockFlashT = 0;
+    this.sweatPersistent = false;
     this.blinkTimer = 1.55 + Math.random() * 1.8;
     this.blinkT = -1;
     this._lastBellKey = null;
@@ -375,13 +386,52 @@ export class DeskRenderer {
     this.hintPulseT = 0.95;
   }
 
-  triggerInterrogateReaction() {
-    this.interrogateTwitchT = 0.50;
+  triggerInterrogateReaction(_isGuilty = false, targetedHit = false) {
+    this.interrogateTwitchT = targetedHit ? 0.65 : 0.45;
     if (this.soul?.visualAnomaly?.type === 'shadow_glitch') {
       this.interrogateEyeFlashT = 0.65;
     }
-    // Neutral defensive twitch for ANY soul — zero guilt spoiler halo or trauma disparity!
-    this.addTrauma(0.10);
+    if (targetedHit) {
+      this.shockFlashT = 0.34;
+      this.sweatPersistent = true;
+      this.hitstop = 0.045;
+      this.addTrauma(0.32);
+      const L = this.layout;
+      this.pushFloatingNote('모순 적발!', '+15냥 · 자백 확보', PALETTE.sealRed, -12, 1.25);
+      this._spawnCoinSparks(L.faceZone.x, L.faceZone.y - L.faceZone.r * 0.85, PALETTE.brass, 10);
+    } else {
+      // Neutral defensive twitch for ANY soul — zero guilt spoiler halo or trauma disparity!
+      this.addTrauma(0.10);
+    }
+  }
+
+  triggerBribeReaction(action = 'accept') {
+    const L = this.layout;
+    if (action === 'accept') {
+      this._spawnCoinSparks(L.W * 0.5, L.sillY + 4, PALETTE.brass, 14);
+      this.addTrauma(0.12);
+    } else {
+      this.interrogateTwitchT = 0.36;
+      this.sweatPersistent = true;
+      this.addTrauma(0.08);
+    }
+  }
+
+  _spawnCoinSparks(x, y, col = PALETTE.brass, count = 18) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+      const spd = 120 + Math.random() * 210;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 44,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 35,
+        r: 2.6 + Math.random() * 3.4,
+        col: i % 3 === 0 ? PALETTE.hanjiLight : col,
+        life: 0,
+        maxLife: 0.48 + Math.random() * 0.34,
+      });
+    }
   }
 
   setRushRemaining(sec) {
@@ -402,15 +452,20 @@ export class DeskRenderer {
 
   triggerWrongCutin(soul) {
     if (!soul) return;
+    let special = null;
+    if (soul.wrongedSpirit) special = 'wronged';
+    else if (soul.possessedLiving) special = 'possessed';
+    else if (soul.wantedCulprit) special = 'wanted';
     this.wrongCutin = {
       kind: soul.kind,
+      special,
       arch: soul.surface.archetype,
       t: 0,
-      dur: 1.05,
+      dur: 1.25,
     };
     this.mirrorActive = false;
     this.dragging = false;
-    this.addTrauma(0.75);
+    this.addTrauma(special === 'wronged' ? 0.48 : 0.78);
   }
 
   setMirrorPosition(x, y, active = true) {
@@ -436,23 +491,34 @@ export class DeskRenderer {
     });
   }
 
-  triggerStamp(verdictId, noteText, isCorrect, { isBossDefeated = false, rewardText = '', streak = 0 } = {}) {
+  triggerStamp(verdictId, noteText, isCorrect, { isBossDefeated = false, isDoubleCross = false, rewardText = '', streak = 0 } = {}) {
     const v = VERDICTS[verdictId] || VERDICTS.hell;
     const L = this.layout;
     const sx = L.cardX + Math.round(L.cardW * 0.46);
     const sy = L.cardY + Math.round(L.cardH * 0.56);
     this.stampAnim = {
       verdictId,
-      text: isBossDefeated ? '영수증 확정' : v.stampText,
-      col: isBossDefeated ? PALETTE.jade : v.col,
+      text: isDoubleCross ? '먹튀 검거!' : (isBossDefeated ? '영수증 확정' : v.stampText),
+      col: isDoubleCross ? PALETTE.brass : (isBossDefeated ? PALETTE.jade : v.col),
       t: 0,
-      dur: 0.68,
+      dur: isDoubleCross ? 0.92 : 0.68,
       hitDone: false,
+      isDoubleCross,
       x: sx,
       y: sy,
       isCorrect,
     };
-    if (isCorrect) {
+    if (isDoubleCross) {
+      this._spawnCoinSparks(sx, sy - 10, PALETTE.brass, 26);
+      this.floatingNotes.push({
+        text: '뇌물 뺏고 지옥행!',
+        sub: rewardText || '뒤통수 +25냥 (감사↓)',
+        col: PALETTE.brass,
+        y: L.sillY + 6,
+        t: 0,
+        dur: 1.55,
+      });
+    } else if (isCorrect) {
       const headline = isBossDefeated
         ? '마왕 처단 · 귀환 승인!'
         : (streak >= 3 ? `연속 ${streak}명 적중!` : (rewardText || '심판 확정'));
@@ -629,6 +695,7 @@ export class DeskRenderer {
     if (this.hintPulseT > 0) this.hintPulseT = Math.max(0, this.hintPulseT - dt);
     if (this.interrogateTwitchT > 0) this.interrogateTwitchT = Math.max(0, this.interrogateTwitchT - dt);
     if (this.interrogateEyeFlashT > 0) this.interrogateEyeFlashT = Math.max(0, this.interrogateEyeFlashT - dt);
+    if (this.shockFlashT > 0) this.shockFlashT = Math.max(0, this.shockFlashT - dt);
 
     // v1.1 Living portrait natural eye-blink cadence (low-cost scalar state)
     if (this.soul && !this.stampAnim && !this.wrongCutin) {
@@ -912,6 +979,23 @@ export class DeskRenderer {
       ctx.restore();
     }
 
+    // Subtle noir ink rain outside window on tense late days, Act 2, Boss, or wrongedSpirit
+    const rainActive = !this.reduceShake && (this.dayNum >= 6 || this.mode === 'act2' || !!this.soul?.isBoss || !!this.soul?.wrongedSpirit);
+    if (rainActive) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(239, 229, 206, 0.22)';
+      ctx.lineWidth = 1.1;
+      for (const rn of this._rain) {
+        const ry = ((rn.y + this.time * rn.spd) % 1) * boothBottom;
+        const rx = (((rn.x - this.time * rn.spd * 0.16) % 1) + 1) % 1 * W;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - rn.len * 0.22, ry + rn.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // v1.2 Visual Anomaly ④: abnormal silhouette shadow behind booth visitor (visible even before scanning!)
     if (this.soul?.visualAnomaly?.type === 'shadow_glitch' && !truthMode && !this.wrongCutin) {
       const shType = this.soul.visualAnomaly.shape || 'horns';
@@ -1013,6 +1097,47 @@ export class DeskRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, tx + tw / 2, ty + 10);
+    }
+
+    // Comic shock flash + nervous sweat bead after targeted interrogation hit or bribe refusal
+    if (!truthMode && this.shockFlashT > 0) {
+      const sa = Math.min(1, this.shockFlashT / 0.34);
+      ctx.save();
+      ctx.fillStyle = `rgba(248, 242, 228, ${sa * 0.42})`;
+      ctx.fillRect(0, 0, L.W, L.boothBottom);
+      ctx.strokeStyle = PALETTE.sealRed;
+      ctx.lineWidth = 2.6;
+      ctx.globalAlpha = sa;
+      const fx = L.faceZone.x;
+      const fy = L.faceZone.y;
+      for (let k = 0; k < 6; k++) {
+        const a = -0.75 + k * 0.28 + Math.PI * 0.5 * (k >= 3 ? 2 : 0);
+        ctx.beginPath();
+        ctx.moveTo(fx + Math.cos(a) * (L.faceZone.r + 12), fy + Math.sin(a) * (L.faceZone.r + 10));
+        ctx.lineTo(fx + Math.cos(a) * (L.faceZone.r + 28), fy + Math.sin(a) * (L.faceZone.r + 22));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (!truthMode && this.sweatPersistent && !this.wrongCutin) {
+      const easeOut = 1 - Math.pow(1 - this.entryT, 3);
+      const sX = (1 - easeOut) * 42;
+      const tX = (!this.reduceShake && this.interrogateTwitchT > 0)
+        ? Math.sin(this.time * 42) * 2.2 * (this.interrogateTwitchT / 0.5)
+        : 0;
+      const sx = L.faceZone.x + L.faceZone.r * 0.72 + sX + tX;
+      const sy = L.faceZone.y - L.faceZone.r * 0.22 + ((this.time * 10) % 9);
+      ctx.save();
+      ctx.fillStyle = '#dceef2';
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 7);
+      ctx.quadraticCurveTo(sx + 5.5, sy + 1, sx, sy + 6);
+      ctx.quadraticCurveTo(sx - 5.5, sy + 1, sx, sy - 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Surface quote or latest interrogation stage reply note
@@ -2133,6 +2258,110 @@ export class DeskRenderer {
       ctx.fillStyle = PALETTE.sealRed;
       ctx.fillText('민원 접수 · 시간 초과!', 0, 1);
       ctx.restore();
+    } else if (wc.special === 'wronged') {
+      // Somber cold-slate rain tint for wrongly damning an innocent wronged spirit
+      ctx.fillStyle = 'rgba(43, 59, 69, 0.90)';
+      ctx.fillRect(0, 0, W, boothBottom);
+      const entry = this.assets.chars[wc.arch] || this.assets.chars.student;
+      const img = entry?.surface;
+      if (img) {
+        ctx.save();
+        ctx.globalAlpha = 0.55 * fade;
+        const sz = Math.round(L.charSize * 1.04);
+        ctx.drawImage(img, Math.round((W - sz) / 2), Math.round((boothBottom - sz) * 0.52), sz, sz);
+        ctx.restore();
+      }
+      ctx.strokeStyle = 'rgba(239, 229, 206, 0.35)';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 16; i++) {
+        const rx = (i * 37 + u * 24) % W;
+        const ry = (i * 53 + u * 260) % boothBottom;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 4, ry + 18);
+        ctx.stroke();
+      }
+      const bw = Math.min(W - 24, 300);
+      roundRectPath(ctx, (W - bw) / 2, boothBottom - 44, bw, 32, 4);
+      ctx.fillStyle = PALETTE.hanjiLight;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.font = `900 13.5px ${FONT_SERIF}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText('"전 정말… 아무 죄도 없었는데…"', W / 2, boothBottom - 27.5);
+    } else if (wc.special === 'possessed') {
+      // Cold morgue reveal for trusting 75 BPM on a body-snatching demon!
+      ctx.fillStyle = 'rgba(28, 34, 36, 0.90)';
+      ctx.fillRect(0, 0, W, boothBottom);
+      const entry = this.assets.chars[wc.arch] || this.assets.chars.officer;
+      const img = entry?.truth || entry?.surface;
+      const zoom = 1.06 + u * 0.14;
+      const sz = Math.round(L.charSize * zoom);
+      if (img) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, boothBottom);
+        ctx.clip();
+        ctx.drawImage(img, Math.round((W - sz) / 2), Math.round((boothBottom - sz) * 0.5), sz, sz);
+        ctx.restore();
+      }
+      const bw = Math.min(W - 24, 310);
+      roundRectPath(ctx, (W - bw) / 2, boothBottom - 44, bw, 32, 4);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fill();
+      ctx.strokeStyle = '#7de0d2';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.font = `900 12.5px ${FONT_SERIF}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = PALETTE.hanjiLight;
+      ctx.fillText('"영안실 침대에서 방금 걸어 나왔지, 히히"', W / 2, boothBottom - 27.5);
+    } else if (wc.special === 'wanted') {
+      ctx.fillStyle = 'rgba(28, 26, 24, 0.88)';
+      ctx.fillRect(0, 0, W, boothBottom);
+      const entry = this.assets.chars[wc.arch] || this.assets.chars.merchant;
+      const img = entry?.truth || entry?.surface;
+      if (img) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, boothBottom);
+        ctx.clip();
+        const sz = Math.round(L.charSize * (1.03 + u * 0.1));
+        ctx.drawImage(img, Math.round((W - sz) / 2), Math.round((boothBottom - sz) * 0.5), sz, sz);
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.translate(W / 2, boothBottom * 0.42);
+      ctx.rotate(-0.10);
+      roundRectPath(ctx, -96, -24, 192, 48, 4);
+      ctx.fillStyle = PALETTE.hanjiLight;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.sealRed;
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.font = `900 19px ${FONT_SERIF}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = PALETTE.sealRed;
+      ctx.fillText('수배범 도주!', 0, 1);
+      ctx.restore();
+      const bw = Math.min(W - 24, 300);
+      roundRectPath(ctx, (W - bw) / 2, boothBottom - 44, bw, 32, 4);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.sealRed;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.font = `900 12.5px ${FONT_SERIF}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = PALETTE.hanjiLight;
+      ctx.fillText('"전단지도 안 보고 도장 찍네? 고맙다"', W / 2, boothBottom - 27.5);
     } else if (wc.kind === 'demon') {
       // Zoomed demon truth reveal + eerie chuckle line (soft fade, WCAG-safe!)
       ctx.fillStyle = 'rgba(28, 26, 24, 0.86)';

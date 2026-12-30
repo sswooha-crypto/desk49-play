@@ -260,7 +260,7 @@ function refreshTitleButtons() {
     const rec = mb.dailyRecords?.[todayKey];
     dailySub.textContent = rec && rec.bestScore > 0
       ? `최고 ${rec.bestScore.toLocaleString()}점 · ${rec.bestAcc}%`
-      : '오늘 고정 시드 7명';
+      : '오늘 시드 7명 · 2분 컷';
   }
 }
 
@@ -983,7 +983,7 @@ function handleInterrogate(evidenceType = null) {
     audio.interrogateTap();
     triggerHaptic([10]);
   }
-  renderer.triggerInterrogateReaction(r.isGuilty);
+  renderer.triggerInterrogateReaction(r.isGuilty, !!(evidenceType && r.targetedHit));
   const soul = getCurrentSoul(S);
   if (!soul?.isTutorial) {
     const tag = evidenceType ? (r.targetedHit ? '[정타!] ' : '[헛짚음] ') : '';
@@ -1058,14 +1058,20 @@ function handleVerdict(verdictId, { force = false } = {}) {
   if (String(res.note || '').includes('수배')) rewardText = rewardText ? `수배 검거 ${rewardText}` : '수배 검거!';
   else if (String(res.note || '').includes('교차')) rewardText = rewardText ? `교차감식 ${rewardText}` : '교차감식!';
 
-  let delayMs = res.isBossDefeated ? 1050 : 620;
+  let delayMs = res.isBossDefeated ? 1100 : (res.outcome === 'double_cross' ? 980 : 620);
   if (res.outcome === 'wrong') {
-    delayMs = 1150;
+    delayMs = 1280;
     renderer.triggerWrongCutin(res.soul);
-    if (res.soul.kind === 'demon') audio.wrongDemonLaugh();
+    if (res.soul.kind === 'demon' && !res.soul.possessedLiving && !res.soul.wantedCulprit) audio.wrongDemonLaugh();
     else if (res.soul.kind === 'living') audio.wrongFlatline();
+    else if (res.soul.possessedLiving || res.soul.wantedCulprit) audio.wrongDemonLaugh();
     else audio.judgeWrong();
     showToast(res.note, 'bad', { durationMs: 3600 });
+  } else if (res.outcome === 'double_cross') {
+    renderer.triggerStamp(verdictId, res.note, res.correct, { isDoubleCross: true, rewardText: '뒤통수 +25냥 (감사↓)', streak: S.streak || 0 });
+    audio.doubleCross();
+    triggerHaptic([24, 18, 42]);
+    showToast(res.note, 'good', { durationMs: 3200 });
   } else if (res.edictFine > 0) {
     renderer.triggerStamp(verdictId, res.note, res.correct, { isBossDefeated: res.isBossDefeated, rewardText: `벌금 -${res.edictFine}냥`, streak: S.streak || 0 });
     audio.edictFine();
@@ -1122,8 +1128,10 @@ $('btnBribeAccept').onclick = () => {
   const r = decideBribe(S, 'accept');
   if (r.ok) {
     audio.bribeClink();
+    renderer.triggerBribeReaction('accept');
+    triggerHaptic([12, 16]);
     saveGame(S);
-    showToast(`노잣돈 +${r.amount}냥 수락 (감사 위험 ↑ · 증거 확인 필수)`, '');
+    showToast(`노잣돈 +${r.amount}냥 수락 (뒤통수 지옥행도 가능!)`, '');
     updateHud();
   }
 };
@@ -1131,6 +1139,8 @@ $('btnBribeAccept').onclick = () => {
 $('btnBribeRefuse').onclick = () => {
   const r = decideBribe(S, 'refuse');
   if (r.ok) {
+    audio.bribeRefuse();
+    renderer.triggerBribeReaction('refuse');
     saveGame(S);
     showToast('청탁 거절! 증거대로 심판하면 청렴 수당 지급', 'good');
     updateHud();

@@ -451,6 +451,23 @@ export class DeskAudio {
     this._tone({ type: 'triangle', freq: 622.25, dur: 0.26, gain: 0.088, attack: 0.01, delay: 0.062 });
   }
 
+  doubleCross() {
+    this.unlock();
+    this.duckBgm(0.85);
+    // Cheeky gold coin clatter + heavy trapdoor slam!
+    this._tone({ type: 'sine', freq: 1174.66, dur: 0.11, gain: 0.10, delay: 0.0 });
+    this._tone({ type: 'sine', freq: 1567.98, dur: 0.13, gain: 0.10, delay: 0.05 });
+    this._tone({ type: 'triangle', freq: 2093.00, dur: 0.16, gain: 0.08, delay: 0.10 });
+    this._tone({ type: 'sine', freq: 132, freqEnd: 38, dur: 0.34, gain: 0.42, attack: 0.004, delay: 0.13 });
+    this._noise({ dur: 0.14, gain: 0.24, bp: 860, q: 1.0, delay: 0.13 });
+  }
+
+  bribeRefuse() {
+    this.unlock();
+    this._noise({ dur: 0.07, gain: 0.12, bp: 1500, q: 1.4 });
+    this._tone({ type: 'triangle', freq: 280, freqEnd: 190, dur: 0.08, gain: 0.11, attack: 0.004 });
+  }
+
   edictFine() {
     this.unlock();
     this.duckBgm(0.55);

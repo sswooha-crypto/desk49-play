@@ -1485,6 +1485,45 @@ export function getAccuracy(state) {
   return Math.round((state.totalCorrect / state.totalJudged) * 100);
 }
 
+export function getShareEpitaph(state) {
+  const mistakes = Array.isArray(state?.mistakes) ? state.mistakes : [];
+  const hasWrongedMistake = mistakes.some((m) => String(m?.clue || m?.note || '').includes('억울한') || String(m?.clue || m?.note || '').includes('무죄'));
+  const hasPossessedMistake = mistakes.some((m) => String(m?.clue || m?.note || '').includes('빙의') || String(m?.clue || m?.note || '').includes('BPM'));
+  const hasWantedMistake = mistakes.some((m) => String(m?.clue || m?.note || '').includes('수배'));
+
+  if ((state?.doubleCrosses || 0) >= 1) {
+    return '뇌물 받아 챙기고 바로 지옥행 찍은 악덕 차사';
+  }
+  if (state?.ending === 'reformer') {
+    return '염라국 명부 뒤집고 전설이 된 내부고발 수호자';
+  }
+  if (state?.ending === 'act2_master') {
+    return '흑천마 진체까지 영수증 처리한 삼도천 대판관';
+  }
+  if (hasWantedMistake) {
+    return '수배 전단 안 보고 A급 탈옥수 놓친 신입';
+  }
+  if (hasPossessedMistake) {
+    return '정상 심박에 속아 시체 탈취 악귀 살려 보낸 호구';
+  }
+  if (hasWrongedMistake) {
+    return '얼굴만 보고 억울한 피해자 지옥 보낸 성급이';
+  }
+  if ((state?.bribesAccepted || 0) >= 2) {
+    return '노잣돈 맛 들여서 감사반에 찍힌 부패 차사';
+  }
+  if (state?.ending === 'fired' && (state?.totalJudged || 0) <= 5) {
+    return '출근 첫날부터 파면당한 저승 역대 최단 기록';
+  }
+  if (state?.mode === 'daily' && (state?.totalWrong || 0) === 0 && (state?.totalJudged || 0) >= 7) {
+    return '오늘의 창구 무결점 컷! 이 점수 깨 볼 사람?';
+  }
+  if (state?.ending === 'merciful') {
+    return '법보다 사람을 먼저 본 인정 많은 차사';
+  }
+  return '당신도 오늘 시드로 몇 명 맞히나 댓글 도전!';
+}
+
 export function buildShareText(state) {
   const mode = state?.mode || 'act1';
   const title = state?.ending === 'act2_master'
@@ -1493,6 +1532,7 @@ export function buildShareText(state) {
   const acc = getAccuracy(state);
   const judged = state?.totalJudged || 0;
   const correct = state?.totalCorrect || 0;
+  const epitaph = getShareEpitaph(state);
 
   if (mode === 'daily') {
     const dk = state?.dateKey || getTodayDateKey();
@@ -1508,7 +1548,8 @@ export function buildShareText(state) {
     return [
       `저승창구 49번 · 오늘의 창구 (${dk})`,
       row,
-      `점수 ${score}점 · 정확도 ${acc}% (${correct}/${judged}) · 칭호 [${title}] #저승창구49번`,
+      `점수 ${score}점 · 정확도 ${acc}% (${correct}/${judged}) · [${title}]`,
+      `한줄평: "${epitaph}" #저승창구49번`,
     ].join('\n');
   }
 
@@ -1525,7 +1566,8 @@ export function buildShareText(state) {
   return [
     `저승창구 49번 · ${modeLabel}`,
     `[${endInfo.grade}] ${endInfo.title} · 보석금 ${nyang}/${target}냥`,
-    `정확도 ${acc}% (${correct}/${judged}) · 최고 ${streak}연속 · 칭호 [${title}] #저승창구49번`,
+    `정확도 ${acc}% (${correct}/${judged}) · 최고 ${streak}연속 · [${title}]`,
+    `한줄평: "${epitaph}" #저승창구49번`,
   ].join('\n');
 }
 
