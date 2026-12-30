@@ -65,6 +65,16 @@ const WANTED_INTERROGATE = [
 ];
 
 // v2.1 Cumulative Yama Edicts (unlocked day by day; Act 2 & Daily start with Days 1-4 active)
+export function pickJosa(word, withBatchim, withoutBatchim) {
+  const s = String(word || '').trim();
+  if (!s) return withBatchim;
+  const ch = s.charCodeAt(s.length - 1);
+  if (ch >= 0xAC00 && ch <= 0xD7A3) {
+    return (ch - 0xAC00) % 28 !== 0 ? withBatchim : withoutBatchim;
+  }
+  return withBatchim;
+}
+
 export const CUMULATIVE_EDICTS = [
   {
     day: 1,
@@ -1558,7 +1568,7 @@ function makeProceduralSoul(rng, kind, day, seqId) {
       ? pick(rng, VISUAL_ANOMALY_INTERROGATE[visualAnomaly.type] || MISMATCH_INTERROGATE)
       : pick(rng, DEMON_INTERROGATE);
     revealTag = `위장 악귀! (${hiddenCrime})`;
-    mistakeNote = `${hiddenCrime} ${name}을(를) 환생시켜 저승이 발칵 뒤집혔습니다.`;
+    mistakeNote = `${hiddenCrime} ${name}${pickJosa(name, '을', '를')} 환생시켜 저승이 발칵 뒤집혔습니다.`;
     if (rng() < cfg.bribeRate) {
       const amt = 80 + day * 15 + Math.floor(rng() * 40);
       bribe = { amount: amt, pitch: `조용히 환생시켜 주시면 ${amt}냥 드리죠.`, risk: +(0.26 + rng() * 0.14).toFixed(2) };
@@ -1736,13 +1746,13 @@ function avoidAdjacentArchetypes(queue, rng, fixedIndices = new Set()) {
       }
     }
     if (s.wantedCulprit) {
-      s.truth.mistakeNote = `명부까지 완벽 위조한 A급 수배범 ${s.surface.name}을(를) 전단 대조 없이 통과시켰습니다.`;
+      s.truth.mistakeNote = `명부까지 완벽 위조한 A급 수배범 ${s.surface.name}${pickJosa(s.surface.name, '을', '를')} 전단 대조 없이 통과시켰습니다.`;
       s.phone = buildPhoneTestimony({ name: s.surface.name, kind: 'demon', hiddenCrime: s.truth.hiddenCrime }, s.surface.region, false, false, s.uid, true);
     } else if (s.wrongedSpirit) {
       s.truth.mistakeNote = `억울한 피해자 ${s.surface.name}(${s.surface.age})의 얼굴만 보고 잘못 판정했습니다.`;
       s.phone = buildPhoneTestimony({ name: s.surface.name, kind: 'normal' }, s.surface.region, true, false, s.uid);
     } else if (s.possessedLiving) {
-      s.truth.mistakeNote = `정상 심박(${s.truth.bpm} BPM)에 속아 빙의 악귀 ${s.surface.name}을(를) 이승으로 보냈습니다.`;
+      s.truth.mistakeNote = `정상 심박(${s.truth.bpm} BPM)에 속아 빙의 악귀 ${s.surface.name}${pickJosa(s.surface.name, '을', '를')} 이승으로 보냈습니다.`;
       s.phone = buildPhoneTestimony({ name: s.surface.name, kind: 'demon' }, s.surface.region, false, true, s.uid);
     } else if (s.kind === 'normal') {
       s.truth.mistakeNote = `선량한 망자 ${s.surface.name}(${s.surface.age})에게 잘못 도장을 찍었습니다.`;
@@ -1754,7 +1764,7 @@ function avoidAdjacentArchetypes(queue, rng, fixedIndices = new Set()) {
       s.truth.mistakeNote = `가짜 서류범 ${s.surface.name}(${s.truth.hiddenCrime})에게 감쪽같이 속았습니다.`;
       s.phone = buildPhoneTestimony({ name: s.surface.name, kind: 'forged', hiddenCrime: s.truth.hiddenCrime }, s.surface.region, false, false, s.uid);
     } else if (s.kind === 'demon') {
-      s.truth.mistakeNote = `${s.truth.hiddenCrime} ${s.surface.name}을(를) 환생시켜 저승이 발칵 뒤집혔습니다.`;
+      s.truth.mistakeNote = `${s.truth.hiddenCrime} ${s.surface.name}${pickJosa(s.surface.name, '을', '를')} 환생시켜 저승이 발칵 뒤집혔습니다.`;
       s.phone = buildPhoneTestimony({ name: s.surface.name, kind: 'demon', hiddenCrime: s.truth.hiddenCrime }, s.surface.region, false, false, s.uid);
     }
     const rebuilt = rebuild();
@@ -1838,7 +1848,7 @@ function applyPossessedLivingTrait(soul, rng) {
   soul.interrogate = { question: iq.question, reply: iq.reply };
   soul.phone = buildPhoneTestimony({ name: soul.surface.name, kind: 'demon' }, soul.surface.region, false, true, soul.uid);
   soul.truth.revealTag = '육신 빙의 악귀! (사망 확정 시신 탈취)';
-  soul.truth.mistakeNote = `정상 심박(${soul.truth.bpm} BPM)에 속아 빙의 악귀 ${soul.surface.name}을(를) 이승으로 보냈습니다.`;
+  soul.truth.mistakeNote = `정상 심박(${soul.truth.bpm} BPM)에 속아 빙의 악귀 ${soul.surface.name}${pickJosa(soul.surface.name, '을', '를')} 이승으로 보냈습니다.`;
 }
 
 function applyWantedCulpritTrait(soul, rng) {
@@ -1863,7 +1873,7 @@ function applyWantedCulpritTrait(soul, rng) {
   soul.interrogate = { question: iq.question, reply: iq.reply };
   soul.phone = buildPhoneTestimony({ name: soul.surface.name, kind: 'demon', hiddenCrime: soul.truth.hiddenCrime }, soul.surface.region, false, false, soul.uid, true);
   soul.truth.revealTag = 'A급 수배 탈옥 악귀! (전단 초상 일치)';
-  soul.truth.mistakeNote = `명부까지 완벽 위조한 A급 수배범 ${soul.surface.name}을(를) 전단 대조 없이 통과시켰습니다.`;
+  soul.truth.mistakeNote = `명부까지 완벽 위조한 A급 수배범 ${soul.surface.name}${pickJosa(soul.surface.name, '을', '를')} 전단 대조 없이 통과시켰습니다.`;
 }
 
 function diversifyWantedCulprits(queue, rng, day) {
@@ -1931,7 +1941,7 @@ function diversifyWantedCulprits(queue, rng, day) {
         s.uid,
         true,
       );
-      s.truth.mistakeNote = `명부까지 완벽 위조한 A급 수배범 ${s.surface.name}을(를) 전단 대조 없이 통과시켰습니다.`;
+      s.truth.mistakeNote = `명부까지 완벽 위조한 A급 수배범 ${s.surface.name}${pickJosa(s.surface.name, '을', '를')} 전단 대조 없이 통과시켰습니다.`;
     }
 
     usedArch.add(s.surface.archetype);
@@ -2015,15 +2025,17 @@ export function buildMorningNewspaper(day = 2, summary = {}, mode = 'act1') {
   } else if (missedDemon) {
     banner = '사건 사고';
     headline = `위장 악귀 ${missedDemon.name} 오판… 동네 소동`;
-    lead = `어제 잘못 통과한 악귀 ${missedDemon.name}이 환생 구역에서 난동을 부렸습니다. 신뢰 인장 관리에 각별히 유의하십시오.`;
+    lead = `어제 잘못 통과한 악귀 ${missedDemon.name}${pickJosa(missedDemon.name, '이', '가')} 환생 구역에서 난동을 부렸습니다. 신뢰 인장 관리에 각별히 유의하십시오.`;
   } else if (missedLiving) {
     banner = '이승 속보';
     headline = `산 사람 ${missedLiving.name} 응급실 비상`;
-    lead = `아직 숨이 붙어 있던 ${missedLiving.name}이 송환되지 못해 병원이 발칵 뒤집혔습니다. 명부와 전화를 다시 확인하세요.`;
+    lead = `아직 숨이 붙어 있던 ${missedLiving.name}${pickJosa(missedLiving.name, '이', '가')} 송환되지 못해 병원이 발칵 뒤집혔습니다. 명부와 전화를 다시 확인하세요.`;
   } else if (caughtWanted.length >= 2) {
     banner = '일등 공신';
     headline = `수배범 ${caughtWanted.length}명 일망타진… 창구 인기 폭등`;
-    lead = `완벽 위조범 ${caughtWanted.map((x) => x.name).join('·')}을(를) 단숨에 검거했습니다. 삼도천 치안국이 표창을 검토 중입니다.`;
+    const wNames = caughtWanted.map((x) => x.name).join('·');
+    const lastW = caughtWanted[caughtWanted.length - 1]?.name || '';
+    lead = `완벽 위조범 ${wNames}${pickJosa(lastW, '을', '를')} 단숨에 검거했습니다. 삼도천 치안국이 표창을 검토 중입니다.`;
   } else if (caughtWanted.length === 1) {
     banner = '검거 속보';
     headline = `수배 탈옥수 ${caughtWanted[0].name} 전단 대조로 검거`;

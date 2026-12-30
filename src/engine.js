@@ -3,7 +3,7 @@
  * Zero DOM dependencies so Node tests can run thousands of cases cleanly.
  */
 
-import { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getDayConfig, getTodayDateKey, UPGRADES, VERDICTS, generateDayQueue, buildDayLedger, pickCrackdownRegion, buildWantedPoster, buildWantedPosters, buildMorningNewspaper, getActiveEdicts } from './data.js';
+import { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getDayConfig, getTodayDateKey, UPGRADES, VERDICTS, generateDayQueue, buildDayLedger, pickCrackdownRegion, buildWantedPoster, buildWantedPosters, buildMorningNewspaper, getActiveEdicts, pickJosa } from './data.js';
 
 export { BAIL_TARGET, ACT2_BAIL_TARGET, TOTAL_DAYS, CODEX_REWARDS, getTodayDateKey, getActiveEdicts, buildMorningNewspaper };
 export const SAVE_KEY = 'desk49_save_v1';
@@ -967,7 +967,7 @@ export function submitVerdict(state, verdictId, { rushRemainingSec = 0 } = {}) {
     payDelta = Math.round(25 * mult);
     state.nyang += payDelta;
     state.dayStats.payEarned += payDelta;
-    note = `${soul.surface.name}이 노잣돈을 되뺏고 지옥으로 끌려감!`;
+    note = `${soul.surface.name}${pickJosa(soul.surface.name, '이', '가')} 노잣돈을 되뺏고 지옥으로 끌려감!`;
     state.streak += 1;
   } else if (correct) {
     state.streak += 1;
